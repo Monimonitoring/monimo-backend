@@ -3,7 +3,7 @@
 - 원본 : capture.py 가 떠 둔 쇼핑몰 실데이터 (/templates/<신호>/<서비스>-<번호>.bin)
 - 이름 : 서비스 = shop-gateway · shop-order · shop-inventory · shop-payment + svc-005 ~ svc-050, 서비스마다 인스턴스 -01 ~ -10
   - 가짜 서비스는 쇼핑몰 넷의 레코드 모양을 돌아가며 빌려 쓴다 (svc-005 = gateway 모양, svc-006 = order 모양 ...)
-- 간격 : 실제 에이전트처럼 인스턴스마다 트레이스 · 로그 5초 · 메트릭 60초에 한 번. 시작 시각은 인스턴스마다 흩는다
+- 간격 : 실제 에이전트처럼 인스턴스마다 트레이스 5초 · 로그 1초 · 메트릭 60초에 한 번. 시작 시각은 인스턴스마다 흩는다
 - 양 (단위값은 1단계 실측, Notion 「컨슈머 랙 고도화 : 목표와 1단계」)
   - 인스턴스 하나의 초당 요청 = --req-per-instance (중간 회사 : 5,000 ÷ 500 = 10)
   - 트레이스 : 요청당 스팬 --spans-per-req (13.3). 샘플링 **전** 양을 보낸다. Collector 가 서비스별 비율(1%)로 거른다
@@ -34,7 +34,7 @@ from opentelemetry.proto.trace.v1.trace_pb2 import ResourceSpans, ScopeSpans, Sp
 
 SHOP = ("shop-gateway", "shop-order", "shop-inventory", "shop-payment")
 TRACE_EVERY = 5.0
-LOG_EVERY = 5.0
+LOG_EVERY = 1.0  # 에이전트 2.31.1 BatchLogRecordProcessor 기본 1,000ms. 쇼핑몰 inventory 로 1.00초 확인 (2026-11-30)
 METRIC_EVERY = 60.0
 
 

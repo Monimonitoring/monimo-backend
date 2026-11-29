@@ -20,6 +20,9 @@ STEP_SEC=${STEP_SEC:-180}
 DRAIN_MAX=${DRAIN_MAX:-180}
 WORKERS=${WORKERS:-6}
 WAIT_MAX=${WAIT_MAX:-60}
+# 단계 사이를 어떻게 비우나. wait = 랙 0 까지 기다린다(기본) · reset = Ingester 를 멈추고 그 신호 토픽 offset 을 끝으로 옮긴 뒤 다시 켠다.
+# reset 은 밀린 레코드를 버린다(로컬 시험 데이터). 천장보다 훨씬 많이 들어와 비우는 데 1시간 넘게 걸리는 신호(로그 1초 주기)에 쓴다
+DRAIN=${DRAIN:-wait}
 TEMPLATES=${TEMPLATES:?원본 폴더 (capture.py 가 떠 둔 곳)}
 OUT=${OUT:-/tmp/monimo-lag-bench/ramp}
 RUN=$(date +%m%d%H%M%S)
@@ -32,6 +35,13 @@ gauge() { curl -fs --max-time 1 "http://$INGESTER/actuator/metrics/$1?tag=topic:
   | python3 -c 'import json,sys;print(json.load(sys.stdin)["measurements"][0]["value"])' 2> /dev/null || true; }
 ch() { docker exec monimo-dev-clickhouse-1 clickhouse-client --user monimo --password monimo -q "$1" < /dev/null 2> /dev/null; }
 lag_zero() { for t in $TOPICS; do [ "$(gauge monimo.ingester.consumer.lag.records "$t")" = "0.0" ] || return 1; done; }
+reset_lag() {
+  docker stop monimo-dev-ingester-1 > /dev/null
+  docker exec monimo-dev-kafka-1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:29092 \
+    --group ingester --reset-offsets --to-latest --topic "raw.$SIGNAL" --execute > /dev/null
+  docker start monimo-dev-ingester-1 > /dev/null
+  for _ in $(seq 1 120); do lag_zero && return 0; sleep 1; done
+}
 
 printf 'step\tinstances\tt\ttopic\tlag_records\tlag_age_sec\n' > "$DIR/lag.tsv"
 printf 'step\tinstances\tt\tcontainer\tcpu_pct\tmem\n' > "$DIR/cpu.tsv"
@@ -82,11 +92,17 @@ for n in $STEPS; do
       AND event_time < toDateTime($start + $STEP_SEC) GROUP BY tables[1] FORMAT TSV" >> "$DIR/inserts.tsv"
   ch "SELECT '$n', table, count() FROM system.parts WHERE active AND database = 'monimo' AND table IN ('spans','metrics_raw','logs') GROUP BY table FORMAT TSV" >> "$DIR/parts.tsv"
   printf '%s\t%s\tload\t%s\n' "$n" "$n" "$STEP_SEC" >> "$DIR/steps.tsv"
-  # 다 비우는 데 걸린 시간
+  # 다 비우는 데 걸린 시간 (reset 이면 밀린 수만 남기고 버린다)
   d0=$(date +%s)
-  for _ in $(seq 1 "$DRAIN_MAX"); do lag_zero && break; sleep 1; done
-  printf '%s\t%s\tdrain\t%s\n' "$n" "$n" "$(($(date +%s) - d0))" >> "$DIR/steps.tsv"
-  echo "-- 인스턴스 $n 끝 (비우기 $(($(date +%s) - d0))초)"
+  if [ "$DRAIN" = reset ]; then
+    printf '%s\t%s\tleft_records\t%s\n' "$n" "$n" "$(gauge monimo.ingester.consumer.lag.records "raw.$SIGNAL")" >> "$DIR/steps.tsv"
+    reset_lag
+    printf '%s\t%s\treset\t%s\n' "$n" "$n" "$(($(date +%s) - d0))" >> "$DIR/steps.tsv"
+  else
+    for _ in $(seq 1 "$DRAIN_MAX"); do lag_zero && break; sleep 1; done
+    printf '%s\t%s\tdrain\t%s\n' "$n" "$n" "$(($(date +%s) - d0))" >> "$DIR/steps.tsv"
+  fi
+  echo "-- 인스턴스 $n 끝 ($DRAIN $(($(date +%s) - d0))초)"
 done
 
 python3 "$HERE/ramp_summary.py" "$DIR" "$SIGNAL" | tee "$DIR/summary.txt"
