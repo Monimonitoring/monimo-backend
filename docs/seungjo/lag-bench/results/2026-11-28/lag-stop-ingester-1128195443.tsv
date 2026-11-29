@@ -1,0 +1,320 @@
+t	phase	lag_records	lag_age_sec	refresh_age_sec	check_ok	check_error	check_age_sec
+0	before	0.0	0.0	9.971	True		0.0
+1	before	0.0	0.0	0.735	True		0.0
+2	before	0.0	0.0	1.735	True		0.0
+3	before	0.0	0.0	2.723	True		0.0
+4	before	0.0	0.0	3.731	True		0.0
+5	before	0.0	0.0	4.738	True		0.0
+6	before	0.0	0.0	5.732	True		0.0
+7	before	0.0	0.0	6.707	True		0.0
+8	before	0.0	0.0	7.711	True		0.0
+9	before	0.0	0.0	8.717	True		0.0
+10	before	0.0	0.0	9.67	True		0.0
+11	before	0.0	0.0	0.77	True		0.0
+12	before	0.0	0.0	1.746	True		0.0
+13	before	0.0	0.0	2.724	True		0.0
+14	before	0.0	0.0	3.736	True		0.0
+15	before	0.0	0.0	4.738	True		0.0
+16	before	0.0	0.0	5.721	True		0.0
+17	before	0.0	0.0	6.726	True		0.0
+18	before	0.0	0.0	7.742	True		0.0
+19	before	0.0	0.0	8.729	True		0.0
+20	before	0.0	0.0	9.735	True		0.0
+21	before	0.0	0.0	0.713	True		0.0
+22	before	0.0	0.0	1.714	True		0.0
+23	before	0.0	0.0	2.73	True		0.0
+24	before	0.0	0.0	3.711	True		0.0
+25	before	0.0	0.0	4.73	True		0.0
+26	before	0.0	0.0	5.738	True		0.0
+27	before	0.0	0.0	6.723	True		0.0
+28	before	0.0	0.0	7.714	True		0.0
+29	before	0.0	0.0	8.691	True		0.0
+30	fault				False	unreachable	
+33	fault				False	unreachable	
+35	fault				False	unreachable	
+37	fault				False	unreachable	
+39	fault				False	unreachable	
+41	fault				False	unreachable	
+43	fault				False	unreachable	
+44	fault				False	unreachable	
+45	fault				False	unreachable	
+46	fault				False	unreachable	
+47	fault				False	unreachable	
+48	fault				False	unreachable	
+49	fault				False	unreachable	
+50	fault				False	unreachable	
+51	fault				False	unreachable	
+52	fault				False	unreachable	
+53	fault				False	unreachable	
+54	fault				False	unreachable	
+55	fault				False	unreachable	
+56	fault				False	unreachable	
+57	fault				False	unreachable	
+58	fault				False	unreachable	
+59	fault				False	unreachable	
+60	fault				False	unreachable	
+61	fault				False	unreachable	
+62	fault				False	unreachable	
+63	fault				False	unreachable	
+64	fault				False	unreachable	
+65	fault				False	unreachable	
+66	fault				False	unreachable	
+67	fault				False	unreachable	
+68	fault				False	unreachable	
+69	fault				False	unreachable	
+70	fault				False	unreachable	
+71	fault				False	unreachable	
+72	fault				False	unreachable	
+73	fault				False	unreachable	
+74	fault				False	unreachable	
+75	fault				False	unreachable	
+76	fault				False	unreachable	
+77	fault				False	unreachable	
+78	fault				False	unreachable	
+79	fault				False	unreachable	
+80	fault				False	unreachable	
+81	fault				False	unreachable	
+82	fault				False	unreachable	
+83	fault				False	unreachable	
+84	fault				False	unreachable	
+85	fault				False	unreachable	
+86	fault				False	unreachable	
+87	fault				False	unreachable	
+88	fault				False	unreachable	
+89	fault				False	unreachable	
+90	fault				False	unreachable	
+91	fault				False	unreachable	
+92	fault				False	unreachable	
+93	fault				False	unreachable	
+94	fault				False	unreachable	
+95	fault				False	unreachable	
+96	fault				False	unreachable	
+97	fault				False	unreachable	
+98	fault				False	unreachable	
+99	fault				False	unreachable	
+100	fault				False	unreachable	
+101	fault				False	unreachable	
+102	fault				False	unreachable	
+103	fault				False	unreachable	
+104	fault				False	unreachable	
+105	fault				False	unreachable	
+106	fault				False	unreachable	
+107	fault				False	unreachable	
+108	fault				False	unreachable	
+109	fault				False	unreachable	
+110	fault				False	unreachable	
+111	fault				False	unreachable	
+112	fault				False	unreachable	
+113	fault				False	unreachable	
+114	fault				False	unreachable	
+115	fault				False	unreachable	
+116	fault				False	unreachable	
+117	fault				False	unreachable	
+118	fault				False	unreachable	
+119	fault				False	unreachable	
+120	fault				False	unreachable	
+121	fault				False	unreachable	
+122	fault				False	unreachable	
+123	fault				False	unreachable	
+124	fault				False	unreachable	
+125	fault				False	unreachable	
+126	fault				False	unreachable	
+127	fault				False	unreachable	
+128	fault				False	unreachable	
+129	fault				False	unreachable	
+130	fault				False	unreachable	
+131	fault				False	unreachable	
+132	fault				False	unreachable	
+133	fault				False	unreachable	
+134	fault				False	unreachable	
+135	fault				False	unreachable	
+136	fault				False	unreachable	
+137	fault				False	unreachable	
+138	fault				False	unreachable	
+139	fault				False	unreachable	
+140	fault				False	unreachable	
+141	fault				False	unreachable	
+142	fault				False	unreachable	
+143	fault				False	unreachable	
+144	fault				False	unreachable	
+145	fault				False	unreachable	
+146	fault				False	unreachable	
+147	fault				False	unreachable	
+148	fault				False	unreachable	
+149	fault				False	unreachable	
+150	fault				False	unreachable	
+151	fault				False	unreachable	
+152	fault				False	unreachable	
+153	fault				False	unreachable	
+154	fault				False	unreachable	
+155	fault				False	unreachable	
+156	fault				False	unreachable	
+157	fault				False	unreachable	
+158	fault				False	unreachable	
+159	fault				False	unreachable	
+160	fault				False	unreachable	
+161	fault				False	unreachable	
+162	fault				False	unreachable	
+163	fault				False	unreachable	
+164	fault				False	unreachable	
+165	fault				False	unreachable	
+166	fault				False	unreachable	
+167	fault				False	unreachable	
+168	fault				False	unreachable	
+169	fault				False	unreachable	
+170	fault				False	unreachable	
+171	fault				False	unreachable	
+172	fault				False	unreachable	
+173	fault				False	unreachable	
+174	fault				False	unreachable	
+175	fault				False	unreachable	
+176	fault				False	unreachable	
+177	fault				False	unreachable	
+178	fault				False	unreachable	
+179	fault				False	unreachable	
+180	fault				False	unreachable	
+181	fault				False	unreachable	
+182	fault				False	unreachable	
+183	fault				False	unreachable	
+184	fault				False	unreachable	
+185	fault				False	unreachable	
+186	fault				False	unreachable	
+187	fault				False	unreachable	
+188	fault				False	unreachable	
+189	fault				False	unreachable	
+190	fault				False	unreachable	
+191	fault				False	unreachable	
+192	fault				False	unreachable	
+193	fault				False	unreachable	
+194	fault				False	unreachable	
+195	fault				False	unreachable	
+196	fault				False	unreachable	
+197	fault				False	unreachable	
+198	fault				False	unreachable	
+199	fault				False	unreachable	
+200	fault				False	unreachable	
+201	fault				False	unreachable	
+202	fault				False	unreachable	
+203	fault				False	unreachable	
+204	fault				False	unreachable	
+205	fault				False	unreachable	
+206	fault				False	unreachable	
+207	fault				False	unreachable	
+208	fault				False	unreachable	
+209	fault				False	unreachable	
+210	after				False	unreachable	
+216	after				False	unreachable	
+217	after				False	unreachable	
+218	after				False	unreachable	
+219	after				False	unreachable	
+220	after	0.0	0.0	1.13	True		0.0
+221	after	76.0	189.253	0.957	False		189.253
+222	after	76.0	189.253	1.853	False		189.253
+223	after	76.0	189.253	2.935	False		189.253
+224	after	76.0	189.253	3.928	False		189.253
+225	after	76.0	189.253	4.914	False		189.253
+226	after	76.0	189.253	5.926	False		189.253
+227	after	76.0	189.253	6.938	False		189.253
+228	after	76.0	189.253	7.925	False		189.253
+229	after	76.0	189.253	8.941	False		189.253
+230	after	76.0	189.253	9.956	False		189.253
+231	after	0.0	0.0	0.848	True		0.0
+232	after	0.0	0.0	1.855	True		0.0
+233	after	0.0	0.0	2.855	True		0.0
+234	after	0.0	0.0	3.868	True		0.0
+235	after	0.0	0.0	4.765	True		0.0
+236	after	0.0	0.0	5.868	True		0.0
+237	after	0.0	0.0	6.849	True		0.0
+238	after	0.0	0.0	7.909	True		0.0
+239	after	0.0	0.0	8.807	True		0.0
+240	after	0.0	0.0	9.804	True		0.0
+241	after	0.0	0.0	0.802	True		0.0
+242	after	0.0	0.0	1.789	True		0.0
+243	after	0.0	0.0	2.793	True		0.0
+244	after	0.0	0.0	3.798	True		0.0
+245	after	0.0	0.0	4.822	True		0.0
+246	after	0.0	0.0	5.843	True		0.0
+247	after	0.0	0.0	6.832	True		0.0
+248	after	0.0	0.0	7.828	True		0.0
+249	after	0.0	0.0	8.851	True		0.0
+250	after	0.0	0.0	9.851	True		0.0
+251	after	0.0	0.0	0.844	True		0.0
+252	after	0.0	0.0	1.853	True		0.0
+253	after	0.0	0.0	2.865	True		0.0
+254	after	0.0	0.0	3.746	True		0.0
+255	after	0.0	0.0	4.762	True		0.0
+256	after	0.0	0.0	5.764	True		0.0
+257	after	0.0	0.0	6.788	True		0.0
+258	after	0.0	0.0	7.817	True		0.0
+259	after	0.0	0.0	8.826	True		0.0
+260	after	0.0	0.0	9.819	True		0.0
+261	after	0.0	0.0	0.796	True		0.0
+262	after	0.0	0.0	1.788	True		0.0
+263	after	0.0	0.0	2.809	True		0.0
+264	after	0.0	0.0	3.799	True		0.0
+265	after	0.0	0.0	4.824	True		0.0
+266	after	0.0	0.0	5.813	True		0.0
+267	after	0.0	0.0	6.796	True		0.0
+268	after	0.0	0.0	7.791	True		0.0
+269	after	0.0	0.0	8.806	True		0.0
+270	after	0.0	0.0	9.825	True		0.0
+271	after	0.0	0.0	0.788	True		0.0
+272	after	0.0	0.0	1.799	True		0.0
+273	after	0.0	0.0	2.806	True		0.0
+274	after	0.0	0.0	3.793	True		0.0
+275	after	0.0	0.0	4.798	True		0.0
+276	after	0.0	0.0	5.806	True		0.0
+277	after	0.0	0.0	6.788	True		0.0
+278	after	0.0	0.0	7.797	True		0.0
+279	after	0.0	0.0	8.799	True		0.0
+280	after	0.0	0.0	9.831	True		0.0
+281	after	0.0	0.0	0.816	True		0.0
+282	after	0.0	0.0	1.812	True		0.0
+283	after	0.0	0.0	2.8	True		0.0
+284	after	0.0	0.0	3.792	True		0.0
+285	after	0.0	0.0	4.804	True		0.0
+286	after	0.0	0.0	5.815	True		0.0
+287	after	0.0	0.0	6.807	True		0.0
+288	after	0.0	0.0	7.799	True		0.0
+289	after	0.0	0.0	8.788	True		0.0
+290	after	0.0	0.0	9.802	True		0.0
+291	after	0.0	0.0	0.772	True		0.0
+292	after	0.0	0.0	1.771	True		0.0
+293	after	0.0	0.0	2.805	True		0.0
+294	after	0.0	0.0	3.79	True		0.0
+295	after	0.0	0.0	4.791	True		0.0
+296	after	0.0	0.0	5.8	True		0.0
+297	after	0.0	0.0	6.804	True		0.0
+298	after	0.0	0.0	7.703	True		0.0
+299	after	0.0	0.0	8.705	True		0.0
+300	after	0.0	0.0	9.799	True		0.0
+301	after	0.0	0.0	0.794	True		0.0
+302	after	0.0	0.0	1.825	True		0.0
+303	after	0.0	0.0	2.715	True		0.0
+304	after	0.0	0.0	3.721	True		0.0
+305	after	0.0	0.0	4.733	True		0.0
+306	after	0.0	0.0	5.728	True		0.0
+307	after	0.0	0.0	6.733	True		0.0
+308	after	0.0	0.0	7.733	True		0.0
+309	after	0.0	0.0	8.737	True		0.0
+310	after	0.0	0.0	9.746	True		0.0
+311	after	0.0	0.0	0.735	True		0.0
+312	after	0.0	0.0	1.73	True		0.0
+313	after	0.0	0.0	2.733	True		0.0
+314	after	0.0	0.0	3.739	True		0.0
+315	after	0.0	0.0	4.743	True		0.0
+316	after	0.0	0.0	5.765	True		0.0
+317	after	0.0	0.0	6.767	True		0.0
+318	after	0.0	0.0	7.771	True		0.0
+319	after	0.0	0.0	8.784	True		0.0
+320	after	0.0	0.0	9.69	True		0.0
+321	after	0.0	0.0	0.684	True		0.0
+322	after	0.0	0.0	1.793	True		0.0
+323	after	0.0	0.0	2.786	True		0.0
+324	after	0.0	0.0	3.789	True		0.0
+325	after	0.0	0.0	4.694	True		0.0
+326	after	0.0	0.0	5.704	True		0.0
+327	after	0.0	0.0	6.685	True		0.0
+328	after	0.0	0.0	7.807	True		0.0
+329	after	0.0	0.0	8.683	True		0.0
+330	after	0.0	0.0	9.803	True		0.0
