@@ -71,7 +71,10 @@ class RawConsumer(
             RawSignal.TRACES -> {
                 val request = ExportTraceServiceRequest.parseFrom(record.value())
                 // 변환 → peer_service 채움 → 저장. 채우는 자리가 save 앞이어야 Service map MV 가 SERVICE 로 분류한다 (#83)
+                // Kafka 에 넣은 시각을 줄마다 붙인다 (ADR #75). 수집 지연의 앞 토막(에이전트 · Collector)을 재는 칸이다
+                val publishedAt = record.publishedAt()
                 val rows = PeerServiceResolver.fill(SpanTranslator.toRows(request), serviceCatalog.activeNames())
+                    .map { it.copy(publishedAt = publishedAt) }
                 spanStore.save(rows)
                 resources = request.resourceSpansList.map { it.resource }
                 rows.size // 스팬 1개 = 1줄이라 줄 수가 곧 스팬 수
@@ -128,5 +131,17 @@ class RawConsumer(
 // 그래서 메모 하나를 모든 목격에 나눠 준다. 중간에 다른 Collector 를 끼우면 깨지는 전제인데 우리는 끼우지 않는다.
 //
 // 클래스 밖에 둔 이유 : 컨테이너를 띄우지 않고 레코드 하나로 시험한다 (RawErrorHandlerConfig.backOffFor 와 같은 이유)
+// 레코드에 붙은 시각. 토픽 기본(CreateTime)이라 Collector 의 프로듀서가 보낸 시각이다.
+// 모름(null)으로 두는 경우 둘 (표에는 1970, 수집 지연 계산은 published_at > 0 만 보므로 저절로 빠진다) :
+//   시각이 없는 레코드 (옛 형식 · 직접 만든 레코드는 -1 로 온다)
+//   DLQ 에서 되넣은 레코드 (#195). 되넣는 잡이 다시 보내면 Kafka 가 되넣은 시각을 붙여서, 그대로 적으면
+//   사흘 뒤 되넣은 스팬의 수집 지연이 「사흘」로 계산된다. 수집이 늦은 게 아니라 사람이 기다린 시간이다.
+//   되넣은 레코드는 에러 처리기가 붙이고 되넣는 잡이 남겨 둔 x-dlq-attempt 헤더로 알아본다 (ADR #75 ⑦).
+//   스팬 자체의 시각(start_time)은 그대로라 화면 · 집계에는 원래 시간대로 들어간다
+internal fun ConsumerRecord<String, ByteArray>.publishedAt(): Instant? {
+    if (headers().lastHeader(RawErrorHandlerConfig.HEADER_ATTEMPT) != null) return null
+    return timestamp().takeIf { it >= 0 }?.let(Instant::ofEpochMilli)
+}
+
 internal fun ConsumerRecord<String, ByteArray>.peerAddress(): String? =
     headers().lastHeader(RawHeaders.PEER_ADDRESS)?.value()?.toString(Charsets.UTF_8)?.takeIf { it.isNotBlank() }

@@ -28,6 +28,9 @@ data class SpanRow(
     // CH 에서는 Nested 컬럼이라 배열 세 개(events.ts · events.name · events.attributes)로 저장된다.
     // 비어 있으면 빈 목록 — #58 에서 이 필드를 빼먹어 예외가 적재되지 않았다 (#79)
     val events: List<SpanEvent> = emptyList(),
+    // Collector 가 Kafka 에 넣은 시각 (Kafka 레코드 timestamp). 수집 지연의 앞 토막을 재는 데 쓴다 (ADR #75).
+    // OTLP 안에는 없는 값이라 SpanTranslator 는 모른다 : RawConsumer 가 레코드를 보고 채운다. 모르면 null → 표에는 1970
+    val publishedAt: Instant? = null,
 ) {
     companion object {
         // 카나리 표식을 attributes 에 남길 때 쓰는 키.

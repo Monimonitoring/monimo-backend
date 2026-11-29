@@ -219,4 +219,52 @@ class RawConsumerTest(
             }
         }
     }
+
+    // ADR #75 : published_at = Kafka 레코드 시각. DLQ 에서 되넣은 레코드는 비운다(1970) : 되넣은 시각이 붙어 수집 지연이 며칠로 보여서
+    Given("Collector 가 보낸 평범한 레코드와 DLQ 에서 되넣은 레코드 (Kafka 시각은 둘 다 정해 둔다)") {
+        val sentAt = System.currentTimeMillis() - 7_000 // 7초 전에 Kafka 에 들어왔다고 친다
+        fun traceWith(id: Byte): ExportTraceServiceRequest = ExportTraceServiceRequest.newBuilder()
+            .addResourceSpans(
+                ResourceSpans.newBuilder()
+                    .setResource(Resource.newBuilder().addAttributes(attr("service.name", "shop-order")))
+                    .addScopeSpans(
+                        ScopeSpans.newBuilder().addSpans(
+                            Span.newBuilder()
+                                .setTraceId(ByteString.copyFrom(ByteArray(16) { id }))
+                                .setSpanId(ByteString.copyFrom(ByteArray(8) { 0x02 }))
+                                .setName("POST /orders")
+                                .setKind(Span.SpanKind.SPAN_KIND_SERVER)
+                                .setStartTimeUnixNano((sentAt - 1_000) * 1_000_000)
+                                .setEndTimeUnixNano((sentAt - 500) * 1_000_000),
+                        ),
+                    ),
+            )
+            .build()
+
+        // 1 = 해당 trace 의 published_at 을 밀리초로. 들어올 때까지 최대 10초 기다린다
+        fun publishedMillis(hex: String): Long? {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (System.currentTimeMillis() < deadline) {
+                clickHouse.queryAll("SELECT toUnixTimestamp64Milli(published_at) FROM monimo.spans WHERE trace_id = '$hex'")
+                    .firstOrNull()?.let { return it.getLong(1) }
+                Thread.sleep(200)
+            }
+            return null
+        }
+
+        When("둘 다 넣으면") {
+            producer.send(ProducerRecord(RawSignal.TRACES.topic, null, sentAt, RawSignal.TRACES.key, traceWith(0x6A).toByteArray())).get()
+            val replayed = ProducerRecord(RawSignal.TRACES.topic, null, sentAt, RawSignal.TRACES.key, traceWith(0x6B).toByteArray())
+            replayed.headers().add(RawErrorHandlerConfig.HEADER_ATTEMPT, "1".toByteArray()) // 되넣는 잡이 남겨 두는 헤더
+            producer.send(replayed).get()
+
+            Then("평범한 레코드는 Kafka 시각이 그대로 published_at 이 된다") {
+                publishedMillis("6a".repeat(16)) shouldBe sentAt
+            }
+
+            Then("되넣은 레코드는 스팬은 들어가되 published_at 은 1970(0) 이다 : 수집 지연 계산(published_at > 0)에서 저절로 빠진다") {
+                publishedMillis("6b".repeat(16)) shouldBe 0L
+            }
+        }
+    }
 })
