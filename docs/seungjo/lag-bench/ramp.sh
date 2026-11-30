@@ -37,9 +37,16 @@ ch() { docker exec monimo-dev-clickhouse-1 clickhouse-client --user monimo --pas
 lag_zero() { for t in $TOPICS; do [ "$(gauge monimo.ingester.consumer.lag.records "$t")" = "0.0" ] || return 1; done; }
 reset_lag() {
   docker stop monimo-dev-ingester-1 > /dev/null
-  docker exec monimo-dev-kafka-1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:29092 \
-    --group ingester --reset-offsets --to-latest --topic "raw.$SIGNAL" --execute > /dev/null
+  # Ingester 를 멈춘 직후에는 그룹이 PreparingRebalance 라 리셋을 거부한다. 빌 때까지 다시 시도하고, 끝내 안 되면 멈춘다
+  # (2026-11-30 첫 시도는 결과를 버려서 실패를 몰랐고, 앞 단계 랙이 섞였다)
+  ok=0
+  for _ in $(seq 1 120); do
+    docker exec monimo-dev-kafka-1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:29092 \
+      --group ingester --reset-offsets --to-latest --topic "raw.$SIGNAL" --execute 2>&1 | grep -q "raw.$SIGNAL" && { ok=1; break; }
+    sleep 1
+  done
   docker start monimo-dev-ingester-1 > /dev/null
+  [ "$ok" -eq 1 ] || { echo "-- offset 리셋 실패 : 멈춘다"; exit 1; }
   for _ in $(seq 1 120); do lag_zero && return 0; sleep 1; done
 }
 
