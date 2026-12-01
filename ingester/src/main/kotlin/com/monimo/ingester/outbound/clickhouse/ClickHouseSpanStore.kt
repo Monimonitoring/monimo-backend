@@ -38,6 +38,9 @@ class ClickHouseSpanStore(private val client: Client) : SpanStore {
         array("events.ts", events.map { ClickHouseTime.nanos(it.ts) }) // DateTime64(9) — start_time 과 같은 포맷
         array("events.name", events.map { it.name })
         arrayOfMaps("events.attributes", events.map { it.attributes })
+        // 모르면 칸을 빼서 표 기본값(1970 = 모름)이 들어가게 한다. 값은 레코드에 붙은 것이라 다시 읽어도 같다 :
+        // insert 시각(now64)을 쓰면 다시 넣을 때마다 달라져 중복 제거 지문이 깨진다 (ADR #75)
+        publishedAt?.let { field("published_at", ClickHouseTime.millis(it)) } // DateTime64(3)
     }
 
     private companion object {

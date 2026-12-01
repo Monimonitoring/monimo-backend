@@ -31,9 +31,11 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.testcontainers.containers.PostgreSQLContainer
 import java.math.BigDecimal
 import java.net.InetSocketAddress
+import java.net.URLDecoder
 import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.sql.DataSource
 
 // 가짜 관리 포트 한 대. /actuator/metrics/{게이지} 에 정해 둔 값으로 답한다. value 가 null 이면 404 (게이지 없음 · 모듈 죽음)
@@ -54,11 +56,35 @@ class FakeGauge : AutoCloseable {
     override fun close() = server.stop(0)
 }
 
+// 가짜 Ingester 관리 포트. 게이지가 여럿(refresh.age · 토픽별 lag.age · lag.records)이라 「이름?tag=..」 마다 값을 따로 둔다.
+// 정해 두지 않은 게이지는 0, down=true 면 전부 404 (Ingester 가 죽음)
+class FakeIngester : AutoCloseable {
+    val values = ConcurrentHashMap<String, Double>()
+    @Volatile var down = false
+
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/actuator/metrics/") { ex ->
+            val name = ex.requestURI.path.removePrefix("/actuator/metrics/")
+            val key = ex.requestURI.rawQuery?.let { "$name?${URLDecoder.decode(it, Charsets.UTF_8)}" } ?: name
+            val v = values[key] ?: 0.0
+            val bytes = if (down) ByteArray(0) else """{"name":"x","measurements":[{"statistic":"VALUE","value":$v}]}""".toByteArray()
+            ex.sendResponseHeaders(if (down) 404 else 200, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+        start()
+    }
+
+    fun reset() { values.clear(); down = false }
+    val baseUrl get() = "http://127.0.0.1:${server.address.port}"
+    override fun close() = server.stop(0)
+}
+
 class FakeGauges : AutoCloseable {
     val detector = FakeGauge()
     val collector = FakeGauge()
     val notifier = FakeGauge()
-    override fun close() { detector.close(); collector.close(); notifier.close() }
+    val ingester = FakeIngester()
+    override fun close() { detector.close(); collector.close(); notifier.close(); ingester.close() }
 }
 
 @TestConfiguration(proxyBeanMethods = false)
@@ -73,6 +99,7 @@ class SelfCheckTestConfig {
             val fake = when {
                 gauge.startsWith("monimo.detector") -> fakes.detector
                 gauge.startsWith("monimo.notifier") -> fakes.notifier
+                gauge.startsWith("monimo.ingester") -> return@GaugeReader http.read(fakes.ingester.baseUrl, gauge)
                 else -> fakes.collector
             }
             http.read(fake.baseUrl, gauge)
@@ -159,6 +186,10 @@ class SelfCheckApiTest(
                 d["outbox"]["oldest_pending_sec"].isNull shouldBe true
                 d["outbox"]["failed_recent"].asLong() shouldBe 0
                 d["outbox"]["max_sec"].asLong() shouldBe 180
+                d["ingester"]["ok"].asBoolean() shouldBe true
+                d["ingester"]["age_sec"].asDouble() shouldBe 0.0
+                d["ingester"]["max_sec"].asLong() shouldBe 120
+                d["ingester"]["refresh_max_sec"].asLong() shouldBe 60
             }
         }
 
@@ -233,7 +264,60 @@ class SelfCheckApiTest(
         }
     }
 
+    // 컨슈머 랙 (ADR #75). 게이지 이름 · tag 모양은 Ingester 의 ConsumerLagProbe 와 같다
+    Given("Ingester 가 랙을 잘 재고 있는데 raw.metrics 가 150초째 밀려 있다 (레코드 4,200건)") {
+        fakes.ingester.reset()
+        fakes.ingester.values["monimo.ingester.consumer.lag.refresh.age"] = 4.0
+        fakes.ingester.values["monimo.ingester.consumer.lag.age?tag=topic:raw.traces"] = 2.0
+        fakes.ingester.values["monimo.ingester.consumer.lag.age?tag=topic:raw.metrics"] = 150.0
+        fakes.ingester.values["monimo.ingester.consumer.lag.records?tag=topic:raw.metrics"] = 4200.0
+
+        When("부르면") {
+            val d = data(call())["ingester"]
+
+            Then("가장 늦은 토픽으로 ok=false : raw.metrics · 150초 · 4,200건 (기준 120초)") {
+                d["ok"].asBoolean() shouldBe false
+                d["topic"].asText() shouldBe "raw.metrics"
+                d["age_sec"].asDouble() shouldBe 150.0
+                d["lag_records"].asDouble() shouldBe 4200.0
+                d["refresh_age_sec"].asDouble() shouldBe 4.0
+                d["error"].isNull shouldBe true
+            }
+        }
+    }
+
+    Given("Ingester 는 살아 있지만 랙을 90초째 못 재고 있다 (마지막 값은 0)") {
+        fakes.ingester.reset()
+        fakes.ingester.values["monimo.ingester.consumer.lag.refresh.age"] = 90.0
+
+        When("부르면") {
+            val d = data(call())["ingester"]
+
+            Then("숫자가 0 이어도 믿지 않는다 : ok=false · error=stale") {
+                d["ok"].asBoolean() shouldBe false
+                d["age_sec"].asDouble() shouldBe 0.0
+                d["error"].asText() shouldBe "stale"
+            }
+        }
+    }
+
+    Given("Ingester 가 죽어 관리 포트가 답하지 않는다") {
+        fakes.ingester.reset()
+        fakes.ingester.down = true
+
+        When("부르면") {
+            val d = data(call())["ingester"]
+
+            Then("ok=false · age_sec 없음 · error=unreachable (Watchdog 의 「게이지를 못 읽음」 줄과 같은 모양)") {
+                d["ok"].asBoolean() shouldBe false
+                d["age_sec"].isNull shouldBe true
+                d["error"].asText() shouldBe "unreachable"
+            }
+        }
+    }
+
     Given("PostgreSQL 이 멈췄다") {
+        fakes.ingester.reset()
         fakes.detector.value = 5.0
         fakes.collector.value = 5.0
         fakes.notifier.value = 5.0

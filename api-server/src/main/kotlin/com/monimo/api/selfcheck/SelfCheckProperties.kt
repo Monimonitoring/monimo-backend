@@ -9,6 +9,7 @@ data class SelfCheckProperties(
     val detectorManagementUrl: String = "http://localhost:18083",
     val collectorManagementUrl: String = "http://localhost:18081",
     val notifierManagementUrl: String = "http://localhost:18084",
+    val ingesterManagementUrl: String = "http://localhost:18082",
     // PG 두드림이 이보다 오래 걸리면 실패로 친다. Watchdog 의 호출 기한(10초) 안에 답이 가야 해서 그 절반
     val postgresTimeout: Duration = Duration.ofSeconds(5),
     // 낡음 게이지가 이보다 크면 멈춘 것으로 친다. Detector 는 1분 주기 3번, Collector 는 30초 주기 6번
@@ -22,5 +23,11 @@ data class SelfCheckProperties(
     // 최근 이 시간 안에 FAILED 가 된 줄 수를 같이 돌려준다 (재시도를 다 쓴 것). FAILED 는 그 상태로 영원히 남는 끝난 사건이라
     // 창을 길게 두면 Watchdog 이 매 주기(60초) 같은 줄을 창이 닫힐 때까지 보낸다. 두 주기 반이면 한 주기를 놓쳐도 잡고 두세 번에 그친다
     val outboxFailedWindow: Duration = Duration.ofSeconds(150),
+    // 컨슈머 랙 (ADR #75). 가장 오래 밀린 레코드가 Kafka 에 들어온 뒤 이보다 오래 처리되지 않았으면 적재가 밀린 것.
+    // 평소에는 0 근처다(레코드 하나 처리에 수십 ms). 120초 = Watchdog 두 주기 : 한 번 튄 것은 넘기고 두 번 연속이면 잡는다.
+    // ClickHouse 가 멈추면 Ingester 는 설계대로 최대 10분 기다리는데(ADR #51), 그 10분을 조용히 보내지 않게 하는 값이다
+    val ingesterMaxLagAge: Duration = Duration.ofSeconds(120),
+    // Ingester 가 랙을 10초마다 잰다. 6번 못 재면 숫자가 낡은 것으로 친다 (Kafka 에 못 묻고 있다)
+    val ingesterMaxRefreshAge: Duration = Duration.ofSeconds(60),
     val gaugeTimeout: Duration = Duration.ofSeconds(2),
 )

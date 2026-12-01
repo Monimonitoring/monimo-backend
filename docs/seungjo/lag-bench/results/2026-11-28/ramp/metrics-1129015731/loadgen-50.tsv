@@ -1,0 +1,17 @@
+t	signal	req_per_s	items_per_s	bytes_per_s	errors
+10	metrics	0.9	45.3	13219	0
+21	metrics	1.0	39.0	12464	0
+34	metrics	0.4	15.4	4843	0
+46	metrics	0.9	32.5	10415	0
+57	metrics	1.0	38.3	12185	0
+67	metrics	0.9	36.2	11140	0
+78	metrics	0.8	39.4	11442	0
+94	metrics	0.7	20.0	6932	0
+106	metrics	0.9	32.6	10436	0
+117	metrics	1.0	38.3	12309	0
+127	metrics	0.9	36.1	11165	0
+138	metrics	0.8	39.5	11509	0
+154	metrics	0.7	20.2	7008	0
+166	metrics	0.9	32.6	10408	0
+177	metrics	1.0	38.0	12131	0
+179	metrics	1.6	30.3	12718	0

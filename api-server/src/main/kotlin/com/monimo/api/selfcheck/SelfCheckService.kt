@@ -1,9 +1,11 @@
 package com.monimo.api.selfcheck
 
 import com.monimo.api.selfcheck.dto.AgeCheck
+import com.monimo.api.selfcheck.dto.IngesterLagCheck
 import com.monimo.api.selfcheck.dto.OutboxCheck
 import com.monimo.api.selfcheck.dto.PostgresCheck
 import com.monimo.api.selfcheck.dto.SelfCheckResponse
+import com.monimo.common.kafka.RawTopics
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import java.time.Duration
@@ -14,8 +16,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.sql.DataSource
 
-// PG 두드림 + Detector · Collector · Notifier 낡음 게이지 + 발송 큐 적체. Watchdog 이 밖에서
-// "PG 가 죽었다 · Detector 가 멈췄다 · Slack 으로 안 나간다" 를 볼 유일한 문 (#226 · #267, #208 ⑥)
+// PG 두드림 + Detector · Collector · Notifier 낡음 게이지 + 발송 큐 적체 + Ingester 컨슈머 랙. Watchdog 이 밖에서
+// "PG 가 죽었다 · Detector 가 멈췄다 · Slack 으로 안 나간다 · 적재가 밀린다" 를 볼 유일한 문 (#226 · #267, #208 ⑥, ADR #75)
 @Service
 class SelfCheckService(
     dataSource: DataSource,
@@ -28,18 +30,20 @@ class SelfCheckService(
     // 다른 스레드에서 두드리고 기한만큼만 기다린다. 기한을 넘긴 스레드는 Hikari 가 포기할 때 알아서 끝난다
     private val executor = Executors.newCachedThreadPool { r -> Thread(r, "self-check").apply { isDaemon = true } }
 
-    // 다섯을 동시에 : 차례로 하면 PG 기한 + 게이지 기한이 더해져 Watchdog 의 호출 기한(10초)을 넘긴다
+    // 여섯을 동시에 : 차례로 하면 PG 기한 + 게이지 기한이 더해져 Watchdog 의 호출 기한(10초)을 넘긴다
     fun check(): SelfCheckResponse {
         val detector = CompletableFuture.supplyAsync({ age(props.detectorManagementUrl, DETECTOR_GAUGE, props.detectorMaxAge) }, executor)
         val collector = CompletableFuture.supplyAsync({ age(props.collectorManagementUrl, COLLECTOR_GAUGE, props.collectorMaxAge) }, executor)
         val notifier = CompletableFuture.supplyAsync({ age(props.notifierManagementUrl, NOTIFIER_GAUGE, props.notifierMaxAge) }, executor)
         val outbox = CompletableFuture.supplyAsync({ outbox() }, executor)
+        val ingester = CompletableFuture.supplyAsync({ ingesterLag() }, executor)
         return SelfCheckResponse(
             postgres = pingPostgres(),
             detector = detector.join(),
             collector = collector.join(),
             notifier = notifier.join(),
             outbox = outbox.join(),
+            ingester = ingester.join(),
         )
     }
 
@@ -91,10 +95,44 @@ class SelfCheckService(
         return AgeCheck(ok = value <= max.seconds, ageSec = value, maxSec = max.seconds)
     }
 
+    // 컨슈머 랙 (ADR #75). 판정은 여기서 한다 : Ingester 는 숫자만 내놓는다 (ADR #54 와 같은 나눔).
+    // 낡음을 먼저 본다 : Ingester 가 Kafka 에 못 묻고 있으면 랙 숫자는 마지막으로 잰 값에 멈춰 있어 0 이어도 믿을 수 없다.
+    // 읽기는 세 번에 끝난다 : refresh.age → 토픽 셋의 age(동시에) → 가장 늦은 토픽의 records. 각각 게이지 기한(2초)이라
+    // Ingester 가 느리게라도 답하면 최대 6초, 죽었으면 첫 읽기에서 끝난다. Watchdog 의 호출 기한(10초) 안이다
+    private fun ingesterLag(): IngesterLagCheck {
+        val url = props.ingesterManagementUrl
+        val max = props.ingesterMaxLagAge.seconds
+        val refreshMax = props.ingesterMaxRefreshAge.seconds
+        val unreachable = IngesterLagCheck(ok = false, ageSec = null, maxSec = max, refreshMaxSec = refreshMax, error = "unreachable")
+
+        val refresh = gauges.read(url, INGESTER_LAG_REFRESH_GAUGE) ?: return unreachable
+        val ages = RawTopics.ALL
+            .associateWith { CompletableFuture.supplyAsync({ gauges.read(url, "$INGESTER_LAG_AGE_GAUGE?tag=topic:$it") }, executor) }
+            .mapValues { (_, read) -> read.join() ?: return unreachable }
+        val (topic, age) = ages.maxBy { it.value }
+        val records = gauges.read(url, "$INGESTER_LAG_RECORDS_GAUGE?tag=topic:$topic")
+        val stale = refresh > refreshMax
+        return IngesterLagCheck(
+            ok = !stale && age <= max,
+            ageSec = age,
+            maxSec = max,
+            topic = topic,
+            lagRecords = records,
+            refreshAgeSec = refresh,
+            refreshMaxSec = refreshMax,
+            error = if (stale) "stale" else null,
+        )
+    }
+
     private companion object {
         // Detector · Collector · Notifier 가 ADR #54 로 내놓는 "마지막 성공 뒤 흐른 초"
         const val DETECTOR_GAUGE = "monimo.detector.evaluation.age"
         const val COLLECTOR_GAUGE = "monimo.collector.sampling.refresh.age"
         const val NOTIFIER_GAUGE = "monimo.notifier.delivery.poll.age"
+
+        // Ingester 가 ADR #75 로 내놓는 컨슈머 랙 게이지 (ConsumerLagProbe). 토픽마다 tag 가 붙는다
+        const val INGESTER_LAG_AGE_GAUGE = "monimo.ingester.consumer.lag.age"
+        const val INGESTER_LAG_RECORDS_GAUGE = "monimo.ingester.consumer.lag.records"
+        const val INGESTER_LAG_REFRESH_GAUGE = "monimo.ingester.consumer.lag.refresh.age"
     }
 }

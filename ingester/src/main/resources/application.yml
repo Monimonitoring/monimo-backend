@@ -57,6 +57,10 @@ monimo:
       transient-max-elapsed: 10m
       unknown-max-elapsed: 1m
       dlq-topic: raw.dlq
+    # 컨슈머 랙을 리스너 밖에서 잰다 (ADR #75, ConsumerLagProbe). 값은 게이지 셋으로만 내놓고 판정은 API server 자기 점검이 한다
+    lag:
+      interval: 10s
+      kafka-timeout: 5s
 
 # 관리 포트 (#135 · #148). /actuator/** 전부 여기로 옮겨 밖(인그레스)으로 안 나간다. 번호는 업무 포트 + 10000 (Collector 18081 과 같은 규칙, ADR #61).
 # #135 가 고른 +10(8092)은 쇼핑몰 payment 의 호스트 포트와 겹쳐 두 compose 를 한 컴퓨터에 못 띄웠다
@@ -74,6 +78,7 @@ management:
       # 배포 진행을 막는 것뿐이다. 저장소가 하나라 흔들리면 파드가 전부 동시에 빠지고, Kafka · ClickHouse 는 확인 기능이 Spring 에 없어 직접 짜야 한다.
       # group 을 적지 않으면 기본 구성(liveness = livenessState · readiness = readinessState 뿐)이다
   # /actuator/metrics 로 소비 건수(monimo.ingester.raw.consumed)와 DLQ 건수(monimo.ingester.dlq)를 본다. 연결 점검 · E2E 확인 스크립트가 관리 포트로 읽는다
+  # 컨슈머 랙(monimo.ingester.consumer.lag.*, ADR #75)은 API server 자기 점검이 이 포트에서 읽는다
   endpoints:
     web:
       exposure:

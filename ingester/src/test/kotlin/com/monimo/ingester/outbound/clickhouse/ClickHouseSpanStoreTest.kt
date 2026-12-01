@@ -160,6 +160,54 @@ class ClickHouseSpanStoreTest(
         }
     }
 
+    Given("Kafka 에 넣은 시각(published_at)이 붙은 스팬 (ADR #75)") {
+        val traceId = "1".repeat(32)
+        val publishedAt = Instant.parse("2026-09-30T01:02:04.567Z")
+
+        When("저장하면") {
+            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt)))
+
+            Then("밀리초까지 그대로 들어간다") {
+                countWhere("trace_id = '$traceId'") shouldBe 1L
+                client.queryAll("SELECT toString(published_at) FROM monimo.spans WHERE trace_id = '$traceId'")
+                    .first().getString(1) shouldBe "2026-09-30 01:02:04.567"
+            }
+        }
+
+        When("커밋 전에 죽어 같은 레코드가 다시 들어오면 (시각도 레코드에 붙은 같은 값)") {
+            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt)))
+
+            Then("insert 중복 제거가 그대로 걸러 1줄이다 : 시각이 지문을 바꾸지 않는다") {
+                Thread.sleep(500)
+                countWhere("trace_id = '$traceId'") shouldBe 1L
+            }
+        }
+
+        When("시각만 다른 같은 스팬을 넣으면 (insert 할 때 now64 를 찍었다면 다시 넣을 때마다 이렇게 된다)") {
+            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt.plusMillis(1))))
+
+            Then("지문이 달라 중복 제거가 못 거른다 : 2줄. 그래서 insert 시각이 아니라 Kafka 레코드 시각을 쓴다") {
+                val deadline = System.currentTimeMillis() + 4_000
+                while (System.currentTimeMillis() < deadline && countWhere("trace_id = '$traceId'") < 2L) Thread.sleep(200)
+                countWhere("trace_id = '$traceId'") shouldBe 2L
+            }
+        }
+    }
+
+    Given("Kafka 시각을 모르는 스팬") {
+        val traceId = "2".repeat(32)
+
+        When("저장하면") {
+            store.save(listOf(rowOf(traceId)))
+
+            Then("published_at 은 1970 (= 모름)이다") {
+                countWhere("trace_id = '$traceId'") shouldBe 1L
+                client.queryAll("SELECT toUnixTimestamp64Milli(published_at) FROM monimo.spans WHERE trace_id = '$traceId'")
+                    .first().getLong(1) shouldBe 0L
+            }
+        }
+    }
+
     Given("사건이 없는 스팬") {
         val traceId = "f".repeat(32)
 

@@ -311,6 +311,8 @@ services:
       # 적재 실패 때 버티는 시간 (ADR #51). 기본값은 application.yml(10m · 1m). 빈 값이면 기본값으로 돌아간다
       MONIMO_INGESTER_RETRY_TRANSIENT_MAX_ELAPSED: ${INGESTER_RETRY_TRANSIENT_MAX_ELAPSED:-10m}
       MONIMO_INGESTER_RETRY_UNKNOWN_MAX_ELAPSED: ${INGESTER_RETRY_UNKNOWN_MAX_ELAPSED:-1m}
+      # 컨슈머 랙을 재는 주기 (ADR #75). 실험할 때만 2s 처럼 줄인다 (docs/seungjo/lag-bench/plan.md)
+      MONIMO_INGESTER_LAG_INTERVAL: ${INGESTER_LAG_INTERVAL:-10s}
       # 에이전트 이름표(service.instance.id, #30). 트레이스는 이미지 ENV 가 끈다 (#213)
       OTEL_RESOURCE_ATTRIBUTES: "service.instance.id=monimo-ingester-local-1,deployment.environment.name=local"
       # 에이전트가 붙어 DEBUG · TRACE 가 CH 로 가므로 컨테이너에서는 INFO 로 (#213 실측 : 다섯 모듈 1분 3,900건, 전부 DEBUG · TRACE).
@@ -356,10 +358,11 @@ services:
       # 스레드 덤프 팬아웃이 부르는 Collector, 채널 시험이 부르는 알림. compose 서비스 이름으로
       MONIMO_COLLECTOR_URLS: http://collector:8081
       MONIMO_NOTIFIER_URL: http://notifier:8084
-      # 자기 점검 문(#226 · #267)이 읽는 Detector · Collector · Notifier 관리 포트 (낡음 게이지, ADR #54)
+      # 자기 점검 문(#226 · #267)이 읽는 Detector · Collector · Notifier 관리 포트 (낡음 게이지, ADR #54) · Ingester 관리 포트 (컨슈머 랙, ADR #75)
       MONIMO_DETECTOR_MANAGEMENT_URL: http://detector:18083
       MONIMO_COLLECTOR_MANAGEMENT_URL: http://collector:18081
       MONIMO_NOTIFIER_MANAGEMENT_URL: http://notifier:18084
+      MONIMO_INGESTER_MANAGEMENT_URL: http://ingester:18082
       MONIMO_INTERNAL_TOKEN: ${MONIMO_INTERNAL_TOKEN:-local-internal-token}
       # 에이전트 이름표(service.instance.id, #30)
       OTEL_RESOURCE_ATTRIBUTES: "service.instance.id=monimo-api-server-local-1,deployment.environment.name=local"

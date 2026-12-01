@@ -1,0 +1,15 @@
+50	monimo.metrics_raw	54	54	82.35	136
+50	monimo.spans	13	20.4	60.99999999999985	124
+50	monimo.logs	1815	56.9	64	81
+100	monimo.logs	3139	55.1	63	79
+100	monimo.metrics_raw	53	48.1	77.4	88
+100	monimo.spans	14	16.5	39.44999999999999	57
+250	monimo.metrics_raw	54	49.1	77.35	89
+250	monimo.logs	3095	55.1	63	129
+250	monimo.spans	12	13.3	25.599999999999994	30
+500	monimo.metrics_raw	52	49.3	78.35	86
+500	monimo.logs	3054	55.8	63	249
+500	monimo.spans	11	11.9	22	29
+1000	monimo.logs	3046	56.2	64	97
+1000	monimo.spans	18	9.6	14	14
+1000	monimo.metrics_raw	54	49	78.35	81

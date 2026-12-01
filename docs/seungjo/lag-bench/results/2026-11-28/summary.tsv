@@ -1,0 +1,9 @@
+run	mode	rate	fault_sec	baseline_age_sec	before_all_ok	onset_sec	end_records	end_age_sec	caught_up_sec	max_lag_records	max_lag_age_sec	check_false_sec	check_errors
+1128194857	pause-clickhouse	20	180	0.0	True	6	87.0	175.209	7	87	175.2	127	
+1128195443	stop-ingester	20	180	0.0	True				4	76	189.3	-1	unreachable
+1128200307	stop-ingester	20	180	11.2	True				21	75	184.9	0	unreachable
+1128200916	pause-clickhouse	20	180	0.0	True	12	86.0	171.005	12	86	171.0	122	
+1128201447	pause-clickhouse	20	180	0.0	True	10	90.0	173.244	9	90	173.2	128	
+1128202019	stop-ingester	20	180	0.0	True				22	76	189.5	0	unreachable
+1128202558	stop-ingester	20	180	0.0	True				21	76	186.7	0	unreachable
+1128203135	stop-ingester	20	180	0.0	True				21	77	190.4	0	unreachable
