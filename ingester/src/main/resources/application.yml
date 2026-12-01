@@ -20,22 +20,20 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
-    # 레코드 하나를 처리할 때마다 커밋한다 (#187).
+      # 묶음 하나의 최대 레코드 수 (#292). poll 은 쌓인 만큼만 돌려주므로 한가하면 이보다 작게 나간다.
+      # 500 은 Kafka 기본값이다. 값을 바꿔 가며 잰 결과는 docs/seungjo/lag-bench 에 적는다
+      max-poll-records: ${MONIMO_INGESTER_MAX_POLL_RECORDS:500}
+    # poll 한 번에 받은 레코드를 통째로 리스너에 넘기고(type: batch), 커밋은 리스너가 직접 한다(ack-mode: MANUAL) (#292).
     #
-    # 설정이 없으면 스프링 기본값 BATCH 라, poll 로 꺼낸 batch(max.poll.records 기본 500)을 **다 처리한 뒤**
-    # 한 번에 커밋한다. 그래서 그 사이에 죽으면 최대 500 레코드(레코드 하나에 스팬 수백 개)가 다시 들어온다.
+    # #187 에서는 레코드마다 커밋했다(RECORD). 죽었을 때 다시 들어가는 양을 1 레코드로 줄이려는 것이었고,
+    # 대신 레코드마다 insert 를 보내고 기다려 처리 능력이 초당 14 ~ 17 레코드에서 멈췄다 (docs/seungjo/lag-bench/ramp.md).
+    # 이제는 묶어서 넣는다. 죽으면 다시 들어가는 양이 최대 한 묶음으로 늘지만, 묶음마다 Kafka 자리로 만든 이름표가 붙어
+    # ClickHouse 가 두 번째를 버린다 (DedupToken · BatchBoundary).
     #
-    # **이것은 정확성을 고치는 설정이 아니다.** 넣는 것과 커밋하는 것이 한 번에 되는 일이 아니라는 사실은
-    # 그대로이고, 중복을 실제로 거르는 것은 ClickHouse 쪽 중복 제거 기억이다
-    # (db/clickhouse/V202610140410__enable_insert_dedup_window.sql). 이 설정이 하는 일은 사고가 났을 때
-    # **다시 들어가는 양을 최대 500 레코드에서 1 레코드로 줄이는 것**이다. 그 기억이 놓치는 경우
-    # (research.md 2.2 : peer_service 가 재처리 사이에 바뀌면 지문이 달라져 못 거른다)에도
-    # 피해 크기가 500분의 1 이 된다.
-    #
-    # 값은 레코드마다 커밋해서 Kafka 왕복이 늘어나는 것이다. 1% 표본이라 영향이 작을 것으로 보지만
-    # 실측은 docs/seungjo/187-aggregate-duplication/README.md 에 적는다
+    # MANUAL 인 이유 : insert **전에** 묶음의 끝을 커밋 메타데이터에 적어야 한다. 스프링이 대신 커밋하는 방식(RECORD · BATCH)에는 그 틈이 없다
     listener:
-      ack-mode: RECORD
+      type: batch
+      ack-mode: MANUAL
     # raw.dlq 로 보낼 때 쓴다 (RawErrorHandlerConfig). 꺼낸 그대로(String 키 · ByteArray 값) 다시 넣는다
     producer:
       acks: all

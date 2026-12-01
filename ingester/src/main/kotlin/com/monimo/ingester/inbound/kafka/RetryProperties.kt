@@ -22,7 +22,7 @@ data class RetryProperties(
     val initialInterval: Duration = Duration.ofSeconds(2), // 첫 대기
     val multiplier: Double = 2.0, // 다음 대기 = 이전 대기 × 이 값
     val maxInterval: Duration = Duration.ofSeconds(30), // 한 번 대기의 상한. 이 뒤로는 30초마다
-    val transientMaxElapsed: Duration = Duration.ofMinutes(10), // 확실한 일시 장애에 버티는 총 시간
-    val unknownMaxElapsed: Duration = Duration.ofMinutes(1), // 모르는 실패에 버티는 총 시간
+    val transientMaxElapsed: Duration = Duration.ofMinutes(10), // 확실한 일시 장애에 버티는 총 시간. 묶음의 첫 실패부터 잰다 (RawConsumer)
+    val unknownMaxElapsed: Duration = Duration.ofMinutes(1), // 모르는 실패에 버티는 총 시간. 위와 같이 잰다
     val dlqTopic: String = "raw.dlq", // 복구 담당이 보내는 곳. compose.yaml 이 만든다 (파티션 1 · 30일)
 )

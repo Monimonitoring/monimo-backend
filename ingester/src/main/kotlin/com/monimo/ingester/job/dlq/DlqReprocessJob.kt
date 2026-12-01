@@ -140,7 +140,7 @@ class DlqReprocessJob(
         }
     }
 
-    // 레코드마다 커밋한다. 중간에 죽으면 그 다음부터 이어 읽는다 (적재 쪽 ack-mode: RECORD 와 같은 생각)
+    // 레코드마다 커밋한다. 중간에 죽으면 그 다음부터 이어 읽는다 (적재 쪽은 #292 부터 묶음마다 커밋한다. 이 잡은 양이 적어 레코드마다 둔다)
     private fun commit(consumer: Consumer<*, *>, record: ConsumerRecord<*, *>) {
         if (props.dryRun) return // 마른 실행은 장부를 건드리지 않는다
         consumer.commitSync(

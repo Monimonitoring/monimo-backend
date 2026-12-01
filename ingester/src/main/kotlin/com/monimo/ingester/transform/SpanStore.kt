@@ -8,6 +8,10 @@ package com.monimo.ingester.transform
 // 테스트에서도 가짜 구현을 끼워 컨테이너 없이 돌릴 수 있다.
 fun interface SpanStore {
 
-    // 한 번에 여러 줄을 넣는다. 한 줄씩 넣으면 ClickHouse 가 작은 조각을 너무 많이 만들어 느려진다
-    fun save(rows: List<SpanRow>)
+    // 한 번에 여러 줄을 넣는다. 한 줄씩 넣으면 ClickHouse 가 작은 조각을 너무 많이 만들어 느려진다.
+    //
+    // dedupToken = 이 묶음의 이름표 (#292). 같은 이름표로 다시 넣으면 저장소가 두 번째를 버려야 한다.
+    // 무엇으로 이름을 붙이는지(Kafka 자리)는 부르는 쪽이 정하고, 저장소는 「같은 이름이면 한 번만」 만 지킨다.
+    // null 이면 이름표 없이 넣는다 (저장소가 내용으로 가려낸다, #187)
+    fun save(rows: List<SpanRow>, dedupToken: String?)
 }

@@ -12,9 +12,9 @@ import org.springframework.stereotype.Component
 @Component
 class ClickHouseSpanStore(private val client: Client) : SpanStore {
 
-    override fun save(rows: List<SpanRow>) {
+    override fun save(rows: List<SpanRow>, dedupToken: String?) {
         if (rows.isEmpty()) return
-        val written = client.insertJsonEachRow(TABLE, rows.map { it.toJsonLine() })
+        val written = client.insertJsonEachRow(TABLE, rows.map { it.toJsonLine() }, dedupToken)
         log.debug("spans 적재: {}줄 (쓴 바이트 {})", rows.size, written)
     }
 

@@ -42,7 +42,7 @@ class ClickHouseLogStoreTest(
         )
 
         When("저장하면") {
-            store.save(listOf(row))
+            store.save(listOf(row), null)
 
             Then("trace_id 로 다시 찾을 수 있다") {
                 countWhere("trace_id = '$traceId'") shouldBe 1L

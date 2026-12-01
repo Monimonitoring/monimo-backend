@@ -51,7 +51,7 @@ class ClickHouseSpanStoreTest(
         val traceId = "a".repeat(32)
 
         When("저장하면") {
-            store.save(listOf(rowOf(traceId)))
+            store.save(listOf(rowOf(traceId)), null)
 
             Then("표에서 다시 찾을 수 있다") {
                 countWhere("trace_id = '$traceId'") shouldBe 1L
@@ -78,7 +78,7 @@ class ClickHouseSpanStoreTest(
         val traceId = "b".repeat(32)
 
         When("저장하면") {
-            store.save(listOf(rowOf(traceId, mapOf(SpanRow.CANARY_KEY to "true"))))
+            store.save(listOf(rowOf(traceId, mapOf(SpanRow.CANARY_KEY to "true"))), null)
 
             Then("Watchdog 이 쓸 조회(mapContains)로 찾힌다") {
                 countWhere("mapContains(attributes, '${SpanRow.CANARY_KEY}') AND trace_id = '$traceId'") shouldBe 1L
@@ -90,7 +90,7 @@ class ClickHouseSpanStoreTest(
         val traceId = "c".repeat(32)
 
         When("한 번에 저장하면") {
-            store.save((1..50).map { rowOf(traceId) })
+            store.save((1..50).map { rowOf(traceId) }, null)
 
             Then("50줄이 다 들어간다") {
                 countWhere("trace_id = '$traceId'") shouldBe 50L
@@ -98,7 +98,7 @@ class ClickHouseSpanStoreTest(
         }
 
         When("빈 목록을 저장하면") {
-            store.save(emptyList())
+            store.save(emptyList(), null)
 
             Then("아무 일도 일어나지 않는다") {
                 countWhere("trace_id = '$traceId'") shouldBe 50L
@@ -110,7 +110,7 @@ class ClickHouseSpanStoreTest(
         val traceId = "d".repeat(32)
 
         When("저장하면") {
-            store.save(listOf(rowOf(traceId, mapOf("db.statement" to "SELECT \"x\"\nFROM t WHERE a = 'b'"))))
+            store.save(listOf(rowOf(traceId, mapOf("db.statement" to "SELECT \"x\"\nFROM t WHERE a = 'b'"))), null)
 
             Then("한 줄 JSON 이 깨지지 않고 값이 그대로 남는다") {
                 val value = client.queryAll(
@@ -130,7 +130,7 @@ class ClickHouseSpanStoreTest(
         )
 
         When("저장하면") {
-            store.save(listOf(rowOf(traceId, events = events)))
+            store.save(listOf(rowOf(traceId, events = events)), null)
 
             Then("Nested 세 배열이 같은 길이 2 로 들어간다") {
                 countWhere("trace_id = '$traceId'") shouldBe 1L
@@ -165,7 +165,7 @@ class ClickHouseSpanStoreTest(
         val publishedAt = Instant.parse("2026-09-30T01:02:04.567Z")
 
         When("저장하면") {
-            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt)))
+            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt)), null)
 
             Then("밀리초까지 그대로 들어간다") {
                 countWhere("trace_id = '$traceId'") shouldBe 1L
@@ -175,7 +175,7 @@ class ClickHouseSpanStoreTest(
         }
 
         When("커밋 전에 죽어 같은 레코드가 다시 들어오면 (시각도 레코드에 붙은 같은 값)") {
-            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt)))
+            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt)), null)
 
             Then("insert 중복 제거가 그대로 걸러 1줄이다 : 시각이 지문을 바꾸지 않는다") {
                 Thread.sleep(500)
@@ -184,7 +184,7 @@ class ClickHouseSpanStoreTest(
         }
 
         When("시각만 다른 같은 스팬을 넣으면 (insert 할 때 now64 를 찍었다면 다시 넣을 때마다 이렇게 된다)") {
-            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt.plusMillis(1))))
+            store.save(listOf(rowOf(traceId).copy(publishedAt = publishedAt.plusMillis(1))), null)
 
             Then("지문이 달라 중복 제거가 못 거른다 : 2줄. 그래서 insert 시각이 아니라 Kafka 레코드 시각을 쓴다") {
                 val deadline = System.currentTimeMillis() + 4_000
@@ -194,11 +194,56 @@ class ClickHouseSpanStoreTest(
         }
     }
 
+    // 묶음 insert 의 중복 제거 (#292). 이름표를 주면 ClickHouse 가 내용이 아니라 이름표로 가린다
+    Given("이름표(dedupToken)를 붙여 넣은 묶음") {
+        val first = "3".repeat(32)
+        val second = "4".repeat(32)
+        val third = "5".repeat(32)
+        store.save(listOf(rowOf(first), rowOf(second)), "raw.traces-0-1000-1001")
+
+        When("같은 이름표로 같은 묶음을 다시 넣으면 (넣은 뒤 커밋 전에 죽었다 다시 뜬 경우)") {
+            store.save(listOf(rowOf(first), rowOf(second)), "raw.traces-0-1000-1001")
+
+            Then("두 번째는 버려진다 : 각 1줄") {
+                Thread.sleep(500)
+                countWhere("trace_id = '$first'") shouldBe 1L
+                countWhere("trace_id = '$second'") shouldBe 1L
+            }
+        }
+
+        When("같은 이름표인데 내용이 다르면 (재처리 사이에 peer_service 가 바뀐 경우가 이렇다)") {
+            store.save(listOf(rowOf(first).copy(peerService = "shop-payment"), rowOf(second)), "raw.traces-0-1000-1001")
+
+            Then("그래도 버려진다 : 내용이 아니라 이름표로 가린다") {
+                Thread.sleep(500)
+                countWhere("trace_id = '$first'") shouldBe 1L
+            }
+        }
+
+        When("다른 이름표로 넣으면 (다음 묶음)") {
+            store.save(listOf(rowOf(third)), "raw.traces-0-1002-1002")
+
+            Then("들어간다") {
+                countWhere("trace_id = '$third'") shouldBe 1L
+            }
+        }
+
+        When("같은 내용을 다른 이름표로 넣으면 (경계가 달라진 경우. BatchBoundary 가 막으려는 것이 이것이다)") {
+            store.save(listOf(rowOf(third)), "raw.traces-0-1002-1005")
+
+            Then("못 거른다 : 2줄") {
+                val deadline = System.currentTimeMillis() + 4_000
+                while (System.currentTimeMillis() < deadline && countWhere("trace_id = '$third'") < 2L) Thread.sleep(200)
+                countWhere("trace_id = '$third'") shouldBe 2L
+            }
+        }
+    }
+
     Given("Kafka 시각을 모르는 스팬") {
         val traceId = "2".repeat(32)
 
         When("저장하면") {
-            store.save(listOf(rowOf(traceId)))
+            store.save(listOf(rowOf(traceId)), null)
 
             Then("published_at 은 1970 (= 모름)이다") {
                 countWhere("trace_id = '$traceId'") shouldBe 1L
@@ -212,7 +257,7 @@ class ClickHouseSpanStoreTest(
         val traceId = "f".repeat(32)
 
         When("저장하면") {
-            store.save(listOf(rowOf(traceId)))
+            store.save(listOf(rowOf(traceId)), null)
 
             Then("events 는 빈 배열이고 예외 필터에 걸리지 않는다") {
                 countWhere("trace_id = '$traceId'") shouldBe 1L

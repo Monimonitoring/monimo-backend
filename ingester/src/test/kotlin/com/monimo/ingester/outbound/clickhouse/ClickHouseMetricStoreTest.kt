@@ -36,7 +36,7 @@ class ClickHouseMetricStoreTest(
         )
 
         When("저장하면") {
-            store.save(rows)
+            store.save(rows, null)
 
             Then("metrics_raw 에서 두 줄 다 찾을 수 있다") {
                 countWhere("metrics_raw", "metric_name = '$name'") shouldBe 2L
@@ -73,7 +73,7 @@ class ClickHouseMetricStoreTest(
         val row = MetricRow("shop-order", "shop-order-7c9d5f-2xk8p", name, MetricType.HISTOGRAM, true, mapOf("jvm.gc.name" to "G1 Young Generation"), ts, 1.24)
 
         When("저장하면") {
-            store.save(listOf(row))
+            store.save(listOf(row), null)
 
             Then("metrics_raw 에 histogram · 1 로 들어간다") {
                 countWhere("metrics_raw", "metric_name = '$name'") shouldBe 1L
