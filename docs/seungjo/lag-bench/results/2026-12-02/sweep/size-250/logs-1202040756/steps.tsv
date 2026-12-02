@@ -1,0 +1,4 @@
+step	instances	phase	seconds
+500	500	load	180
+500	500	left_records	0.0
+500	500	reset	10

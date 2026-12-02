@@ -1,0 +1,8 @@
+Row 1:
+──────
+expected:         201611
+found_unique:     201611
+lost:             0
+duplicate_rows:   0
+duplicated_spans: 0
+dlq_records	0

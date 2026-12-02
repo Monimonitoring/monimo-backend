@@ -1,0 +1,15 @@
+50	logs	25
+50	metrics_raw	22
+50	spans	38
+100	logs	28
+100	metrics_raw	22
+100	spans	39
+250	logs	28
+250	metrics_raw	22
+250	spans	39
+500	logs	29
+500	metrics_raw	18
+500	spans	39
+1000	logs	27
+1000	metrics_raw	23
+1000	spans	39

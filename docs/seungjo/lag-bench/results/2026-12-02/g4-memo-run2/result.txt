@@ -1,0 +1,9 @@
+Row 1:
+──────
+expected:         200960
+found_unique:     200960
+lost:             0
+duplicate_rows:   0
+duplicated_spans: 0
+dlq_records	0
+kills 6 · 메모 남음 6 · insert 후 커밋 전 5 (memo.tsv 는 stdin 버그를 고친 뒤 다시 만든 것)
