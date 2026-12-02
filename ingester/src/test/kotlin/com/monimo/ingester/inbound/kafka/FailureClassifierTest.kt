@@ -50,6 +50,15 @@ class FailureClassifierTest : BehaviorSpec({
         }
     }
 
+    Given("응답을 기다리다 상한(socket timeout)을 넘긴 insert (#291)") {
+        When("SocketTimeoutException 이 다른 예외에 싸여 오면") {
+            val failure = RuntimeException("Insert request failed", java.net.SocketTimeoutException("Read timed out"))
+            Then("일시 장애다 : 기다렸다 같은 이름표로 다시 넣는다") {
+                FailureClassifier.classify(failure) shouldBe FailureClass.TRANSIENT
+            }
+        }
+    }
+
     Given("ClickHouse 서버가 거절한 ServerException") {
 
         When("코드가 117 INCORRECT_DATA 처럼 데이터가 틀렸다는 뜻이면") {
@@ -62,11 +71,8 @@ class FailureClassifierTest : BehaviorSpec({
 
         When("코드가 319 UNKNOWN_STATUS_OF_INSERT 이면") {
             val failure = server(319)
-            Then("라이브러리는 재시도해도 된다고 하지만") {
-                failure.isRetryable shouldBe true // 라이브러리 화이트리스트에 들어 있다
-            }
-            Then("우리는 독성으로 본다 : 재시도하면 중복 적재가 된다 (ADR #51 채택 ③)") {
-                FailureClassifier.classify(failure) shouldBe FailureClass.POISON
+            Then("일시 장애다 : 넣었는지 모르지만 같은 이름표로 다시 넣으면 ClickHouse 가 버린다 (#292. 그 전에는 중복이 되어 독성으로 뒀다)") {
+                FailureClassifier.classify(failure) shouldBe FailureClass.TRANSIENT
             }
         }
 

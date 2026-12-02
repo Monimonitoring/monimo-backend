@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component
 @Component
 class ClickHouseMetricStore(private val client: Client) : MetricStore {
 
-    override fun save(rows: List<MetricRow>) {
+    override fun save(rows: List<MetricRow>, dedupToken: String?) {
         if (rows.isEmpty()) return
-        val written = client.insertJsonEachRow(TABLE, rows.map { it.toJsonLine() })
+        val written = client.insertJsonEachRow(TABLE, rows.map { it.toJsonLine() }, dedupToken)
         log.debug("metrics_raw 적재: {}줄 (쓴 바이트 {})", rows.size, written)
     }
 
