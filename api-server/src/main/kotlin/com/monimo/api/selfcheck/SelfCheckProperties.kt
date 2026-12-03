@@ -24,9 +24,10 @@ data class SelfCheckProperties(
     // 창을 길게 두면 Watchdog 이 매 주기(60초) 같은 줄을 창이 닫힐 때까지 보낸다. 두 주기 반이면 한 주기를 놓쳐도 잡고 두세 번에 그친다
     val outboxFailedWindow: Duration = Duration.ofSeconds(150),
     // 컨슈머 랙 (ADR #75). 가장 오래 밀린 레코드가 Kafka 에 들어온 뒤 이보다 오래 처리되지 않았으면 적재가 밀린 것.
-    // 평소에는 0 근처다(레코드 하나 처리에 수십 ms). 120초 = Watchdog 두 주기 : 한 번 튄 것은 넘기고 두 번 연속이면 잡는다.
+    // 묶음 insert(ADR #76) 뒤 평소에는 1초 아래다(목표 부하 p95 0.2 ~ 0.3초, 순간 최대 약 4초).
+    // 60초 = Ingester 를 다시 띄울 때(배포 · 재시작) 생기는 랙보다 길고, 장애는 약 70초(+ 재는 주기 10초) 안에 잡는다 (ADR #77).
     // ClickHouse 가 멈추면 Ingester 는 설계대로 최대 10분 기다리는데(ADR #51), 그 10분을 조용히 보내지 않게 하는 값이다
-    val ingesterMaxLagAge: Duration = Duration.ofSeconds(120),
+    val ingesterMaxLagAge: Duration = Duration.ofSeconds(60),
     // Ingester 가 랙을 10초마다 잰다. 6번 못 재면 숫자가 낡은 것으로 친다 (Kafka 에 못 묻고 있다)
     val ingesterMaxRefreshAge: Duration = Duration.ofSeconds(60),
     val gaugeTimeout: Duration = Duration.ofSeconds(2),

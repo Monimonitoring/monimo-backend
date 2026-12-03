@@ -1,0 +1,8 @@
+event	seconds	max_lag_age	ok_false_sec(over threshold)	error_sec(unreachable/stale)
+warm	26	0.2	0	0
+restart-1	75	7.6	0	6
+restart-2	75	7.4	0	5
+restart-3	75	9.7	0	7
+kill-4	77	41.2	0	9
+kill-5	73	40.8	0	5
+kill-6	99	41.3	0	6
