@@ -18,7 +18,7 @@ cd "$(dirname "$0")/../../.."
 MODE=${MODE:-pause-clickhouse}
 RATE=${RATE:-20}            # telemetrygen 이 초당 보내는 지표 수
 BEFORE=${BEFORE:-30}        # 장애 전 평소 구간 (초)
-FAULT=${FAULT:-180}         # 장애 길이 (초). 판정 기준(120초)보다 길어야 알아채는 시점을 볼 수 있다
+FAULT=${FAULT:-180}         # 장애 길이 (초). 판정 기준(기본 60초)보다 길어야 알아채는 시점을 볼 수 있다
 AFTER=${AFTER:-120}         # 되살린 뒤 지켜보는 구간 (초)
 OUT=${OUT:-/tmp/monimo-lag-bench}
 TOPIC=raw.metrics
@@ -128,7 +128,7 @@ onset = next((int(r["t"]) - fault_at for r in phase("fault") if (num(r["lag_age_
 last_fault = next((r for r in reversed(phase("fault")) if num(r["lag_records"]) is not None), None)
 end_records = num(last_fault["lag_records"]) if last_fault else None
 end_age = num(last_fault["lag_age_sec"]) if last_fault else None
-# 자기 점검이 처음 ok=false 를 준 시점 (기준 120초가 정하는 값이라 참고로만 남긴다)
+# 자기 점검이 처음 ok=false 를 준 시점 (기준값(monimo.self-check.ingester-max-lag-age)이 정하는 값이라 참고로만 남긴다)
 detect = next((int(r["t"]) - fault_at for r in phase("fault") if r["check_ok"] == "False"), None)
 # 되살린 뒤 밀린 시간이 평소 수준(baseline + 1초 이하)으로 돌아온 첫 시점 = 다 따라잡은 시점
 caught_up = next((int(r["t"]) - recover_at for r in phase("after") if num(r["lag_age_sec"]) is not None and num(r["lag_age_sec"]) <= baseline + 1), None)
@@ -142,7 +142,7 @@ print(f"랙이 생김 : 장애 시작 뒤 {show(onset)} (밀린 시간이 평소
 print(f"장애 끝 무렵 : 레코드 {end_records} · {end_age}초 밀림 (장애 {fault}초)")
 print(f"따라잡음 : 되살린 뒤 {show(caught_up)} (밀린 시간이 평소 수준으로)")
 print(f"가장 컸던 랙 : 레코드 {max_records:.0f} · {max_age:.1f}초")
-print(f"참고 : 자기 점검 ok=false 는 장애 뒤 {show(detect)} (error={','.join(errors) or '-'}, 기준 120초가 정하는 값)")
+print(f"참고 : 자기 점검 ok=false 는 장애 뒤 {show(detect)} (error={','.join(errors) or '-'}, 기준값(monimo.self-check.ingester-max-lag-age)이 정하는 값)")
 new_file = not os.path.exists(summary)
 with open(summary, "a") as f:
     if new_file:

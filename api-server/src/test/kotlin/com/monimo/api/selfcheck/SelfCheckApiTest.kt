@@ -188,7 +188,7 @@ class SelfCheckApiTest(
                 d["outbox"]["max_sec"].asLong() shouldBe 180
                 d["ingester"]["ok"].asBoolean() shouldBe true
                 d["ingester"]["age_sec"].asDouble() shouldBe 0.0
-                d["ingester"]["max_sec"].asLong() shouldBe 120
+                d["ingester"]["max_sec"].asLong() shouldBe 60
                 d["ingester"]["refresh_max_sec"].asLong() shouldBe 60
             }
         }
@@ -275,7 +275,7 @@ class SelfCheckApiTest(
         When("부르면") {
             val d = data(call())["ingester"]
 
-            Then("가장 늦은 토픽으로 ok=false : raw.metrics · 150초 · 4,200건 (기준 120초)") {
+            Then("가장 늦은 토픽으로 ok=false : raw.metrics · 150초 · 4,200건 (기준 60초)") {
                 d["ok"].asBoolean() shouldBe false
                 d["topic"].asText() shouldBe "raw.metrics"
                 d["age_sec"].asDouble() shouldBe 150.0

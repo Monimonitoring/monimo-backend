@@ -1,0 +1,4 @@
+run	mode	rate	fault_sec	baseline_age_sec	before_all_ok	onset_sec	end_records	end_age_sec	caught_up_sec	max_lag_records	max_lag_age_sec	check_false_sec	check_errors
+1203011509	pause-clickhouse	20	180	0.0	True	9	90.0	178.553	9	90	178.6	69	
+1203012042	pause-clickhouse	20	180	0.0	True	8	89.0	177.172	8	89	177.2	68	
+1203012613	pause-clickhouse	20	180	0.0	True	16	86.0	170.79	6	86	170.8	66	
