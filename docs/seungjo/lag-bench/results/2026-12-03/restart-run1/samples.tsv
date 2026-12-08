@@ -1,0 +1,501 @@
+t	event	max_lag_age	ok	error	sc_age	max_sec
+0		0.0	True		0.0	60
+1		0.0	True		0.0	60
+2		0.0	True		0.0	60
+3		0.0	True		0.241	60
+5		0.241	True		0.241	60
+6		0.241	True		0.241	60
+7		0.241	True		0.241	60
+8		0.241	True		0.241	60
+9		0.241	True		0.241	60
+11		0.241	True		0.241	60
+12		0.241	True		0.241	60
+13		0.241	True		0.241	60
+14		0.139	True		0.139	60
+15		0.139	True		0.139	60
+17		0.139	True		0.139	60
+18		0.139	True		0.139	60
+19		0.139	True		0.139	60
+20		0.139	True		0.139	60
+21		0.139	True		0.139	60
+22		0.139	True		0.139	60
+24		0.181	True		0.181	60
+25		0.181	True		0.181	60
+26		0.181	True		0.181	60
+27		0.181	True		0.181	60
+28		0.181	True		0.181	60
+29		0.181	True		0.181	60
+31	restart-1	0.181	True		0.181	60
+32	restart-1		False	unreachable		60
+33	restart-1		False	unreachable		60
+34	restart-1		False	unreachable		60
+35	restart-1		False	unreachable		60
+37	restart-1		False	unreachable		60
+38	restart-1		False	unreachable		60
+39	restart-1	7.618	True		7.618	60
+41	restart-1	7.618	True		7.618	60
+42	restart-1	7.618	True		7.618	60
+43	restart-1	7.618	True		7.618	60
+45	restart-1	7.618	True		7.618	60
+46	restart-1	7.618	True		7.618	60
+47	restart-1	7.618	True		7.618	60
+48	restart-1	7.618	True		0.198	60
+49	restart-1	0.198	True		0.198	60
+51	restart-1	0.198	True		0.198	60
+52	restart-1	0.198	True		0.198	60
+53	restart-1	0.198	True		0.198	60
+54	restart-1	0.198	True		0.198	60
+55	restart-1	0.198	True		0.198	60
+57	restart-1	0.198	True		0.198	60
+58	restart-1	0.198	True		0.198	60
+59	restart-1	0.123	True		0.123	60
+60	restart-1	0.123	True		0.123	60
+61	restart-1	0.123	True		0.123	60
+63	restart-1	0.123	True		0.123	60
+64	restart-1	0.123	True		0.123	60
+65	restart-1	0.123	True		0.123	60
+66	restart-1	0.123	True		0.123	60
+67	restart-1	0.123	True		0.123	60
+68	restart-1	0.207	True		0.207	60
+70	restart-1	0.207	True		0.207	60
+71	restart-1	0.207	True		0.207	60
+72	restart-1	0.207	True		0.207	60
+73	restart-1	0.207	True		0.207	60
+74	restart-1	0.207	True		0.207	60
+76	restart-1	0.207	True		0.207	60
+77	restart-1	0.207	True		0.207	60
+78	restart-1	0.207	True		0.207	60
+79	restart-1	0.147	True		0.147	60
+80	restart-1	0.147	True		0.147	60
+81	restart-1	0.147	True		0.147	60
+83	restart-1	0.147	True		0.147	60
+84	restart-1	0.147	True		0.147	60
+85	restart-1	0.147	True		0.147	60
+86	restart-1	0.147	True		0.147	60
+87	restart-1	0.147	True		0.147	60
+88	restart-1	0.136	True		0.136	60
+90	restart-1	0.136	True		0.136	60
+91	restart-1	0.136	True		0.136	60
+92	restart-1	0.136	True		0.136	60
+93	restart-1	0.136	True		0.136	60
+94	restart-1	0.136	True		0.136	60
+96	restart-1	0.136	True		0.136	60
+97	restart-1	0.136	True		0.136	60
+98	restart-1	0.136	True		0.136	60
+99	restart-1	0.141	True		0.141	60
+100	restart-1	0.141	True		0.141	60
+102	restart-1	0.141	True		0.141	60
+103	restart-1	0.141	True		0.141	60
+104	restart-1	0.141	True		0.141	60
+105	restart-1	0.141	True		0.141	60
+106	restart-1	0.141	True		0.141	60
+107	restart-1	0.141	True		0.141	60
+109	restart-1	0.188	True		0.188	60
+110	restart-1	0.188	True		0.188	60
+111	restart-1	0.188	True		0.188	60
+112	restart-1	0.188	True		0.188	60
+113	restart-1	0.188	True		0.188	60
+115	restart-1	0.188	True		0.188	60
+116	restart-1	0.188	True		0.188	60
+117	restart-1	0.188	True		0.188	60
+118	restart-1	0.188	True		0.188	60
+119	restart-1	0.169	True		0.169	60
+121	restart-2	0.169	True		0.169	60
+122	restart-2		False	unreachable		60
+123	restart-2		False	unreachable		60
+124	restart-2		False	unreachable		60
+126	restart-2		False	unreachable		60
+127	restart-2		False	unreachable		60
+128	restart-2	7.404	True		7.404	60
+129	restart-2	7.404	True		7.404	60
+131	restart-2	7.404	True		7.404	60
+132	restart-2	7.404	True		7.404	60
+133	restart-2	7.404	True		7.404	60
+134	restart-2	7.404	True		7.404	60
+135	restart-2	7.404	True		7.404	60
+137	restart-2	7.404	True		7.404	60
+138	restart-2	7.404	True		7.404	60
+139	restart-2	0.189	True		0.189	60
+140	restart-2	0.189	True		0.189	60
+141	restart-2	0.189	True		0.189	60
+143	restart-2	0.189	True		0.189	60
+144	restart-2	0.189	True		0.189	60
+145	restart-2	0.189	True		0.189	60
+146	restart-2	0.189	True		0.189	60
+147	restart-2	0.189	True		0.189	60
+149	restart-2	0.144	True		0.144	60
+150	restart-2	0.144	True		0.144	60
+151	restart-2	0.144	True		0.144	60
+152	restart-2	0.144	True		0.144	60
+153	restart-2	0.144	True		0.144	60
+154	restart-2	0.144	True		0.144	60
+156	restart-2	0.144	True		0.144	60
+157	restart-2	0.144	True		0.144	60
+158	restart-2	0.144	True		0.144	60
+159	restart-2	0.148	True		0.148	60
+160	restart-2	0.148	True		0.148	60
+161	restart-2	0.148	True		0.148	60
+163	restart-2	0.148	True		0.148	60
+164	restart-2	0.148	True		0.148	60
+165	restart-2	0.148	True		0.148	60
+166	restart-2	0.148	True		0.148	60
+167	restart-2	0.148	True		0.148	60
+169	restart-2	0.191	True		0.191	60
+170	restart-2	0.191	True		0.191	60
+171	restart-2	0.191	True		0.191	60
+172	restart-2	0.191	True		0.191	60
+173	restart-2	0.191	True		0.191	60
+174	restart-2	0.191	True		0.191	60
+176	restart-2	0.191	True		0.191	60
+177	restart-2	0.191	True		0.191	60
+178	restart-2	0.191	True		0.191	60
+179	restart-2	0.189	True		0.189	60
+180	restart-2	0.189	True		0.189	60
+181	restart-2	0.189	True		0.189	60
+183	restart-2	0.189	True		0.189	60
+184	restart-2	0.189	True		0.189	60
+185	restart-2	0.189	True		0.189	60
+186	restart-2	0.189	True		0.189	60
+187	restart-2	0.189	True		0.189	60
+189	restart-2	0.214	True		0.214	60
+190	restart-2	0.214	True		0.214	60
+191	restart-2	0.214	True		0.214	60
+192	restart-2	0.214	True		0.214	60
+193	restart-2	0.214	True		0.214	60
+194	restart-2	0.214	True		0.214	60
+196	restart-2	0.214	True		0.214	60
+197	restart-2	0.214	True		0.214	60
+198	restart-2	0.214	True		0.214	60
+199	restart-2	0.181	True		0.181	60
+200	restart-2	0.181	True		0.181	60
+201	restart-2	0.181	True		0.181	60
+203	restart-2	0.181	True		0.181	60
+204	restart-2	0.181	True		0.181	60
+205	restart-2	0.181	True		0.181	60
+206	restart-2	0.181	True		0.181	60
+207	restart-2	0.181	True		0.181	60
+209	restart-2	0.153	True		0.153	60
+210	restart-3	0.153	True		0.153	60
+211	restart-3		False	unreachable		60
+212	restart-3		False	unreachable		60
+214	restart-3		False	unreachable		60
+215	restart-3		False	unreachable		60
+216	restart-3		False	unreachable		60
+217	restart-3		False	unreachable		60
+218	restart-3		False	unreachable		60
+220	restart-3	9.733	True		9.733	60
+221	restart-3	9.733	True		9.733	60
+223	restart-3	9.733	True		9.733	60
+224	restart-3	9.733	True		9.733	60
+225	restart-3	9.733	True		9.733	60
+227	restart-3	9.733	True		9.733	60
+228	restart-3	9.733	True		9.733	60
+230	restart-3	8.985	True		0.203	60
+231	restart-3	0.203	True		0.203	60
+232	restart-3	0.203	True		0.203	60
+233	restart-3	0.203	True		0.203	60
+235	restart-3	0.203	True		0.203	60
+236	restart-3	0.203	True		0.203	60
+237	restart-3	0.203	True		0.203	60
+238	restart-3	0.203	True		0.203	60
+239	restart-3	0.203	True		0.203	60
+241	restart-3	0.185	True		0.185	60
+242	restart-3	0.185	True		0.185	60
+243	restart-3	0.185	True		0.185	60
+244	restart-3	0.185	True		0.185	60
+245	restart-3	0.185	True		0.185	60
+246	restart-3	0.185	True		0.185	60
+248	restart-3	0.185	True		0.185	60
+249	restart-3	0.185	True		0.185	60
+250	restart-3	0.135	True		0.135	60
+251	restart-3	0.135	True		0.135	60
+252	restart-3	0.135	True		0.135	60
+253	restart-3	0.135	True		0.135	60
+255	restart-3	0.135	True		0.135	60
+256	restart-3	0.135	True		0.135	60
+257	restart-3	0.135	True		0.135	60
+258	restart-3	0.135	True		0.135	60
+259	restart-3	0.135	True		0.135	60
+260	restart-3	0.125	True		0.125	60
+262	restart-3	0.125	True		0.125	60
+263	restart-3	0.125	True		0.125	60
+264	restart-3	0.125	True		0.125	60
+265	restart-3	0.125	True		0.125	60
+266	restart-3	0.125	True		0.125	60
+267	restart-3	0.125	True		0.125	60
+269	restart-3	0.125	True		0.125	60
+270	restart-3	0.125	True		0.125	60
+271	restart-3	0.178	True		0.178	60
+272	restart-3	0.178	True		0.178	60
+273	restart-3	0.178	True		0.178	60
+274	restart-3	0.178	True		0.178	60
+275	restart-3	0.178	True		0.178	60
+277	restart-3	0.178	True		0.178	60
+278	restart-3	0.178	True		0.178	60
+279	restart-3	0.178	True		0.178	60
+280	restart-3	0.187	True		0.187	60
+281	restart-3	0.187	True		0.187	60
+282	restart-3	0.187	True		0.187	60
+284	restart-3	0.187	True		0.187	60
+285	restart-3	0.187	True		0.187	60
+286	restart-3	0.187	True		0.187	60
+287	restart-3	0.187	True		0.187	60
+288	restart-3	0.187	True		0.187	60
+289	restart-3	0.187	True		0.187	60
+291	restart-3	0.198	True		0.198	60
+292	restart-3	0.198	True		0.198	60
+293	restart-3	0.198	True		0.198	60
+294	restart-3	0.198	True		0.198	60
+295	restart-3	0.198	True		0.198	60
+296	restart-3	0.198	True		0.198	60
+298	restart-3	0.198	True		0.198	60
+299	restart-3	0.198	True		0.198	60
+300	kill-4		False	unreachable		60
+302	kill-4		False	unreachable		60
+303	kill-4		False	unreachable		60
+304	kill-4		False	unreachable		60
+305	kill-4		False	unreachable		60
+306	kill-4		False	unreachable		60
+308	kill-4		False	unreachable		60
+309	kill-4		False	unreachable		60
+310	kill-4		False	unreachable		60
+311	kill-4	11.088	True		11.088	60
+312	kill-4	11.088	True		11.088	60
+313	kill-4	11.088	True		11.088	60
+314	kill-4	11.088	True		11.088	60
+316	kill-4	11.088	True		11.088	60
+317	kill-4	11.088	True		11.088	60
+318	kill-4	11.088	True		11.088	60
+319	kill-4	11.088	True		11.088	60
+320	kill-4	11.088	True		11.088	60
+321	kill-4	21.138	True		21.138	60
+323	kill-4	21.138	True		21.138	60
+324	kill-4	21.138	True		21.138	60
+325	kill-4	21.138	True		21.138	60
+326	kill-4	21.138	True		21.138	60
+327	kill-4	21.138	True		21.138	60
+328	kill-4	21.138	True		21.138	60
+330	kill-4	21.138	True		21.138	60
+331	kill-4	21.138	True		31.154	60
+332	kill-4	31.154	True		31.154	60
+333	kill-4	31.154	True		31.154	60
+334	kill-4	31.154	True		31.154	60
+336	kill-4	31.154	True		31.154	60
+337	kill-4	31.154	True		31.154	60
+338	kill-4	31.154	True		31.154	60
+339	kill-4	31.154	True		31.154	60
+340	kill-4	31.154	True		31.154	60
+341	kill-4	41.192	True		41.192	60
+343	kill-4	41.192	True		41.192	60
+344	kill-4	41.192	True		41.192	60
+345	kill-4	41.192	True		41.192	60
+346	kill-4	41.192	True		41.192	60
+347	kill-4	41.192	True		41.192	60
+348	kill-4	41.192	True		41.192	60
+350	kill-4	41.192	True		41.192	60
+351	kill-4	41.192	True		41.192	60
+352	kill-4	23.502	True		23.502	60
+353	kill-4	23.502	True		23.502	60
+354	kill-4	23.502	True		23.502	60
+355	kill-4	23.502	True		23.502	60
+356	kill-4	23.502	True		23.502	60
+358	kill-4	23.502	True		23.502	60
+359	kill-4	23.502	True		23.502	60
+360	kill-4	23.502	True		23.502	60
+361	kill-4	0.187	True		0.187	60
+362	kill-4	0.187	True		0.187	60
+363	kill-4	0.187	True		0.187	60
+365	kill-4	0.187	True		0.187	60
+366	kill-4	0.187	True		0.187	60
+367	kill-4	0.187	True		0.187	60
+368	kill-4	0.187	True		0.187	60
+369	kill-4	0.187	True		0.187	60
+370	kill-4	0.187	True		0.187	60
+371	kill-4	0.149	True		0.149	60
+373	kill-4	0.149	True		0.149	60
+374	kill-4	0.149	True		0.149	60
+375	kill-4	0.149	True		0.149	60
+376	kill-4	0.149	True		0.149	60
+377	kill-4	0.149	True		0.149	60
+378	kill-4	0.149	True		0.149	60
+380	kill-4	0.149	True		0.149	60
+381	kill-4	0.149	True		0.149	60
+382	kill-4	0.171	True		0.171	60
+383	kill-4	0.171	True		0.171	60
+384	kill-4	0.171	True		0.171	60
+385	kill-4	0.171	True		0.171	60
+387	kill-4	0.171	True		0.171	60
+388	kill-4	0.171	True		0.171	60
+389	kill-4	0.171	True		0.171	60
+390	kill-5		False	unreachable		60
+394	kill-5		False	unreachable		60
+397	kill-5		False	unreachable		60
+398	kill-5		False	unreachable		60
+399	kill-5		False	unreachable		60
+401	kill-5	10.672	True		10.672	60
+402	kill-5	10.672	True		10.672	60
+403	kill-5	10.672	True		10.672	60
+404	kill-5	10.672	True		10.672	60
+405	kill-5	10.672	True		10.672	60
+406	kill-5	10.672	True		10.672	60
+408	kill-5	10.672	True		10.672	60
+409	kill-5	10.672	True		10.672	60
+410	kill-5	10.672	True		10.672	60
+411	kill-5	20.729	True		20.729	60
+412	kill-5	20.729	True		20.729	60
+413	kill-5	20.729	True		20.729	60
+415	kill-5	20.729	True		20.729	60
+416	kill-5	20.729	True		20.729	60
+417	kill-5	20.729	True		20.729	60
+418	kill-5	20.729	True		20.729	60
+419	kill-5	20.729	True		20.729	60
+420	kill-5	20.729	True		20.729	60
+422	kill-5	30.749	True		30.749	60
+423	kill-5	30.749	True		30.749	60
+424	kill-5	30.749	True		30.749	60
+425	kill-5	30.749	True		30.749	60
+426	kill-5	30.749	True		30.749	60
+427	kill-5	30.749	True		30.749	60
+429	kill-5	30.749	True		30.749	60
+430	kill-5	30.749	True		30.749	60
+431	kill-5	40.78	True		40.78	60
+432	kill-5	40.78	True		40.78	60
+433	kill-5	40.78	True		40.78	60
+434	kill-5	40.78	True		40.78	60
+436	kill-5	40.78	True		40.78	60
+437	kill-5	40.78	True		40.78	60
+438	kill-5	40.78	True		40.78	60
+439	kill-5	40.78	True		40.78	60
+440	kill-5	40.78	True		40.78	60
+441	kill-5	25.702	True		25.702	60
+443	kill-5	25.702	True		25.702	60
+444	kill-5	25.702	True		25.702	60
+445	kill-5	25.702	True		25.702	60
+446	kill-5	25.702	True		25.702	60
+447	kill-5	25.702	True		25.702	60
+449	kill-5	25.702	True		25.702	60
+450	kill-5	25.702	True		25.702	60
+451	kill-5	0.221	True		0.221	60
+452	kill-5	0.221	True		0.221	60
+453	kill-5	0.221	True		0.221	60
+454	kill-5	0.221	True		0.221	60
+455	kill-5	0.221	True		0.221	60
+457	kill-5	0.221	True		0.221	60
+458	kill-5	0.221	True		0.221	60
+459	kill-5	0.221	True		0.221	60
+460	kill-5	0.221	True		0.221	60
+461	kill-5	0.148	True		0.148	60
+462	kill-5	0.148	True		0.148	60
+464	kill-5	0.148	True		0.148	60
+465	kill-5	0.148	True		0.148	60
+466	kill-5	0.148	True		0.148	60
+467	kill-5	0.148	True		0.148	60
+468	kill-5	0.148	True		0.148	60
+469	kill-5	0.148	True		0.148	60
+471	kill-5	0.148	True		0.148	60
+472	kill-5	0.163	True		0.163	60
+473	kill-5	0.163	True		0.163	60
+474	kill-5	0.163	True		0.163	60
+475	kill-5	0.163	True		0.163	60
+476	kill-5	0.163	True		0.163	60
+477	kill-5	0.163	True		0.163	60
+479	kill-5	0.163	True		0.163	60
+480	kill-6		False	unreachable		60
+484	kill-6		False	unreachable		60
+487	kill-6		False	unreachable		60
+488	kill-6		False	unreachable		60
+489	kill-6		False	unreachable		60
+490	kill-6		False	unreachable		60
+492	kill-6	11.159	True		11.159	60
+493	kill-6	11.159	True		11.159	60
+494	kill-6	11.159	True		11.159	60
+495	kill-6	11.159	True		11.159	60
+496	kill-6	11.159	True		11.159	60
+498	kill-6	11.159	True		11.159	60
+499	kill-6	11.159	True		11.159	60
+500	kill-6	11.159	True		11.159	60
+501	kill-6	21.213	True		21.213	60
+502	kill-6	21.213	True		21.213	60
+503	kill-6	21.213	True		21.213	60
+505	kill-6	21.213	True		21.213	60
+506	kill-6	21.213	True		21.213	60
+507	kill-6	21.213	True		21.213	60
+508	kill-6	21.213	True		21.213	60
+509	kill-6	21.213	True		21.213	60
+510	kill-6	21.213	True		21.213	60
+511	kill-6	31.243	True		31.243	60
+513	kill-6	31.243	True		31.243	60
+514	kill-6	31.243	True		31.243	60
+515	kill-6	31.243	True		31.243	60
+516	kill-6	31.243	True		31.243	60
+517	kill-6	31.243	True		31.243	60
+518	kill-6	31.243	True		31.243	60
+520	kill-6	31.243	True		31.243	60
+521	kill-6	31.243	True		31.243	60
+522	kill-6	41.289	True		41.289	60
+523	kill-6	41.289	True		41.289	60
+524	kill-6	41.289	True		41.289	60
+525	kill-6	41.289	True		41.289	60
+527	kill-6	41.289	True		41.289	60
+528	kill-6	41.289	True		41.289	60
+529	kill-6	41.289	True		41.289	60
+530	kill-6	41.289	True		41.289	60
+531	kill-6	23.515	True		23.515	60
+532	kill-6	23.515	True		23.515	60
+534	kill-6	23.515	True		23.515	60
+535	kill-6	23.515	True		23.515	60
+536	kill-6	23.515	True		23.515	60
+537	kill-6	23.515	True		23.515	60
+538	kill-6	23.515	True		23.515	60
+539	kill-6	23.515	True		23.515	60
+541	kill-6	23.515	True		23.515	60
+542	kill-6	0.151	True		0.151	60
+543	kill-6	0.151	True		0.151	60
+544	kill-6	0.151	True		0.151	60
+545	kill-6	0.151	True		0.151	60
+546	kill-6	0.151	True		0.151	60
+547	kill-6	0.151	True		0.151	60
+549	kill-6	0.151	True		0.151	60
+550	kill-6	0.151	True		0.151	60
+551	kill-6	0.164	True		0.164	60
+552	kill-6	0.164	True		0.164	60
+553	kill-6	0.164	True		0.164	60
+554	kill-6	0.164	True		0.164	60
+556	kill-6	0.164	True		0.164	60
+557	kill-6	0.164	True		0.164	60
+558	kill-6	0.164	True		0.164	60
+559	kill-6	0.164	True		0.164	60
+560	kill-6	0.164	True		0.164	60
+561	kill-6	0.187	True		0.187	60
+562	kill-6	0.187	True		0.187	60
+564	kill-6	0.187	True		0.187	60
+565	kill-6	0.187	True		0.187	60
+566	kill-6	0.187	True		0.187	60
+567	kill-6	0.187	True		0.187	60
+568	kill-6	0.187	True		0.187	60
+569	kill-6	0.187	True		0.187	60
+571	kill-6	0.187	True		0.187	60
+572	kill-6	0.149	True		0.149	60
+573	kill-6	0.149	True		0.149	60
+574	kill-6	0.149	True		0.149	60
+575	kill-6	0.149	True		0.149	60
+576	kill-6	0.149	True		0.149	60
+578	kill-6	0.149	True		0.149	60
+579	kill-6	0.149	True		0.149	60
+580	kill-6	0.149	True		0.149	60
+581	kill-6	0.186	True		0.186	60
+582	kill-6	0.186	True		0.186	60
+583	kill-6	0.186	True		0.186	60
+585	kill-6	0.186	True		0.186	60
+586	kill-6	0.186	True		0.186	60
+587	kill-6	0.186	True		0.186	60
+588	kill-6	0.186	True		0.186	60
+589	kill-6	0.186	True		0.186	60
+590	kill-6	0.186	True		0.186	60
+592	kill-6	0.191	True		0.191	60
+593	kill-6	0.191	True		0.191	60
+594	kill-6	0.191	True		0.191	60
+595	kill-6	0.191	True		0.191	60
+596	kill-6	0.191	True		0.191	60
+597	kill-6	0.191	True		0.191	60
+599	kill-6	0.191	True		0.191	60
