@@ -1,0 +1,5 @@
+event	seconds	max_lag_age	p95_lag_age	ok_false_sec(over threshold)	error_sec(unreachable/stale)
+warm	26	0.2	0.18	0	0
+kill9-1	76	44.5	44.46	0	7
+kill9-2	67	39.9	39.89	0	19
+kill9-3	96	40.0	39.95	0	17
