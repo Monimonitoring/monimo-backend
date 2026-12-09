@@ -239,6 +239,21 @@ class ClickHouseSpanStoreTest(
         }
     }
 
+    Given("이름표를 붙여 넣은 묶음 뒤로 다른 묶음 150개가 들어온 상태 (#298)") {
+        val target = "6".repeat(32)
+        store.save(listOf(rowOf(target)), "raw.traces-0-2000-2000")
+        repeat(150) { i -> store.save(listOf(rowOf("7".repeat(28) + "%04d".format(i))), "raw.traces-0-${2001 + i}-${2001 + i}") }
+
+        When("맨 처음 묶음을 같은 이름표로 다시 넣으면 (긴 장애 뒤 재처리)") {
+            store.save(listOf(rowOf(target)), "raw.traces-0-2000-2000")
+
+            Then("그래도 버려진다 : 1줄. 기억이 100 묶음이면 밀려나 2줄이 된다") {
+                Thread.sleep(500)
+                countWhere("trace_id = '$target'") shouldBe 1L
+            }
+        }
+    }
+
     Given("Kafka 시각을 모르는 스팬") {
         val traceId = "2".repeat(32)
 
