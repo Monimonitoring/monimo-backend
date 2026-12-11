@@ -70,7 +70,12 @@ object DlqReprocessPlan {
             ?.takeIf { it.size == Long.SIZE_BYTES }
             ?.fold(0L) { acc, b -> (acc shl 8) or (b.toLong() and 0xFF) }
 
+    // 원래 토픽 (#306). 스프링이 DLQ 로 보낼 때 붙이는 글자(UTF-8)다. 없으면 null
+    fun originalTopic(headers: Headers): String? =
+        headers.lastHeader(HEADER_ORIGINAL_TOPIC)?.value()?.toString(Charsets.UTF_8)?.takeIf { it.isNotBlank() }
+
     const val HEADER_ORIGINAL_TS = "kafka_dlt-original-timestamp" // 스프링 DeadLetterPublishingRecoverer 가 붙이는 이름
+    const val HEADER_ORIGINAL_TOPIC = "kafka_dlt-original-topic" // 같은 곳이 붙인다
 
     private val POISON = FailureClass.POISON.name.lowercase() // RawErrorHandlerConfig 가 적는 글자와 같은 식으로 만든다
 }

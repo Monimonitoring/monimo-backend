@@ -33,7 +33,7 @@ import org.springframework.core.env.Environment
 import org.springframework.jdbc.core.JdbcTemplate
 
 // Collector 테스트가 소비자를 만들어 확인했다면, 여기서는 반대로 생산자를 만들어 넣는다.
-// Collector 가 넣는 것과 같은 모양(키 = 신호 글자 · 값 = protobuf 바이트)으로 직접 넣고, Ingester 가 풀어 세는지 본다.
+// Collector 가 넣는 것과 같은 모양(키 없음 #306 · 값 = protobuf 바이트)으로 직접 넣고, Ingester 가 풀어 세는지 본다.
 @SpringBootTest
 @Import(TestInfraConfig::class) // 진짜 Kafka · ClickHouse · PostgreSQL 컨테이너를 띄워 붙인다
 class RawConsumerTest(
@@ -66,9 +66,9 @@ class RawConsumerTest(
     }
 
     // 만든 요청을 protobuf 바이트로 바꿔 **그 신호의 토픽**에 넣는다 (#281). .get() = 브로커가 받을 때까지 기다린다.
-    // peerAddress 를 주면 Collector 가 붙이는 봉투 메모를 흉내 낸다 (`#149`)
+    // peerAddress 를 주면 Collector 가 붙이는 봉투 메모를 흉내 낸다 (`#149`). 키는 Collector 처럼 비운다 (#306)
     fun sendToRaw(signal: RawSignal, payload: ByteArray, peerAddress: String? = null) {
-        val record = ProducerRecord(signal.topic, signal.key, payload)
+        val record = ProducerRecord<String, ByteArray>(signal.topic, null, payload)
         peerAddress?.let { record.headers().add(RawHeaders.PEER_ADDRESS, it.toByteArray()) }
         producer.send(record).get()
     }

@@ -1,6 +1,6 @@
 package com.monimo.ingester.job.dlq
 
-import com.monimo.common.kafka.RawSignal // 키 → 되넣을 토픽
+import com.monimo.common.kafka.RawSignal // 원래 토픽 · 옛 키 → 되넣을 토픽
 import org.apache.kafka.clients.consumer.Consumer
 import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.ConsumerRecord
@@ -14,7 +14,7 @@ import java.util.Properties
 
 // raw.dlq 를 앞에서부터 읽어 raw 로 다시 보낸다 (#195, ADR 참조).
 //
-// 왜 raw 로 되넣나 : Ingester 에 새 코드가 필요 없다. 키가 그대로라 같은 파티션에 들어가고
+// 왜 raw 로 되넣나 : Ingester 에 새 코드가 필요 없다. 원래 토픽(헤더, 없으면 옛 키)으로 되넣고 키는 비운다 (#306).
 // 지금 돌고 있는 ingester 그룹이 평소처럼 집어 간다. ADR #34 가 정한 모양이기도 하다.
 //
 // **되넣기는 원본에 없는 것만 되살린다.** 원본에 줄이 있고 집계에만 구멍이 있는 경우
@@ -104,13 +104,15 @@ class DlqReprocessJob(
 
             DlqReprocessPlan.Decision.REPLAY -> {
                 val kept = DlqReprocessPlan.keep(record.headers())
-                // 되넣을 곳은 키가 정한다 (ADR #74 · #281). 원본 토픽이 셋으로 갈려 고정 대상이 없다.
-                // 키가 모르는 글자면 되넣을 토픽이 없다 : 되넣어도 같은 예외가 또 나므로 독성과 같게 건너뛴다 (ADR #51)
-                val target = RawSignal.topicOfKey(record.key())
+                // 되넣을 곳은 원래 토픽이 정한다 (#306). 스프링이 DLQ 로 보낼 때 붙인 원래 토픽 헤더를 먼저 보고,
+                // 없으면 옛 키를 본다(#306 전에 DLQ 에 들어간 레코드). 둘 다 모르면 되넣을 토픽이 없다 :
+                // 되넣어도 같은 예외가 또 나므로 독성과 같게 건너뛴다 (ADR #51)
+                val originalTopic = DlqReprocessPlan.originalTopic(record.headers())
+                val target = RawSignal.topicOf(originalTopic, record.key())
                 if (target == null) {
                     log.warn(
-                        "{}@{} 건너뛴다 : 키가 '{}' 라 되넣을 토픽을 모른다 (attempt={})",
-                        props.sourceTopic, record.offset(), record.key(), attempt,
+                        "{}@{} 건너뛴다 : 원래 토픽 '{}' · 키 '{}' 로 되넣을 토픽을 모른다 (attempt={})",
+                        props.sourceTopic, record.offset(), originalTopic, record.key(), attempt,
                     )
                     commit(consumer, record)
                     return acc.copy(read = read, skipped = acc.skipped + 1)
@@ -123,9 +125,10 @@ class DlqReprocessJob(
                     )
                 } else {
                     // get() 으로 기다린다 : 보냈는지 확인하지 않고 커밋하면 조용히 유실된다.
-                    // 실패하면 예외가 올라가 이 회차가 끝나고 커밋이 안 되므로 다음에 다시 읽는다
+                    // 실패하면 예외가 올라가 이 회차가 끝나고 커밋이 안 되므로 다음에 다시 읽는다.
+                    // 키는 비운다 (#306) : 옛 키를 그대로 실으면 그 레코드만 한 파티션으로 몰린다
                     producer.send(
-                        ProducerRecord(target, null, record.key(), record.value(), kept),
+                        ProducerRecord<String, ByteArray>(target, null, null, record.value(), kept),
                     ).get()
                     log.info(
                         "{}@{} → {} (key={}, attempt={} → {})",

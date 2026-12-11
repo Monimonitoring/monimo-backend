@@ -75,23 +75,23 @@ class OtlpGrpcReceiverTest(
     ).also { it.subscribe(RawTopics.ALL) } // 토픽 셋을 한꺼번에 구독한다 (#281)
     afterSpec { consumer.close() }
 
-    // 키가 signal 인 메시지가 올 때까지 최대 10초 기다린다.
+    // signal 의 토픽에 메시지가 올 때까지 최대 10초 기다린다.
     // 발행이 비동기라 보낸 직후에는 아직 안 와 있을 수 있어서 기다리는 코드가 필요하다
     fun receivedFromRaw(signal: RawSignal): ConsumerRecord<String, ByteArray> {
         val deadline = System.currentTimeMillis() + 10_000 // 지금부터 10초 뒤 시각 (10_000 = 10000, 밑줄은 읽기용)
         while (System.currentTimeMillis() < deadline) { // 시간이 남아 있는 동안 반복
-            // poll = 0.5초 동안 온 메시지들을 가져온다. 그중 키가 맞는 첫 메시지를 돌려주고 함수 종료
-            consumer.poll(Duration.ofMillis(500)).forEach { if (it.key() == signal.key) return it }
+            // poll = 0.5초 동안 온 메시지들을 가져온다. 그중 토픽이 맞는 첫 메시지를 돌려주고 함수 종료
+            consumer.poll(Duration.ofMillis(500)).forEach { if (it.topic() == signal.topic) return it }
         }
-        error("raw 토픽에 ${signal.key} 메시지가 10초 안에 안 옴") // 10초 안에 못 찾으면 테스트 실패
+        error("${signal.topic} 에 메시지가 10초 안에 안 옴") // 10초 안에 못 찾으면 테스트 실패
     }
 
-    // 반대 확인 : 3초 동안 키가 signal 인 메시지가 안 와야 한다. "안 온다" 는 기다려 봐야만 알 수 있어서
+    // 반대 확인 : 3초 동안 signal 의 토픽에 메시지가 안 와야 한다. "안 온다" 는 기다려 봐야만 알 수 있어서
     // 기다리는 시간은 정상 발행이 끝나고도 남을 만큼(위 receivedFromRaw 가 보통 1초 안에 받는다)으로 잡았다
     fun nothingFromRaw(signal: RawSignal) {
         val deadline = System.currentTimeMillis() + 3_000
         while (System.currentTimeMillis() < deadline) {
-            consumer.poll(Duration.ofMillis(500)).forEach { if (it.key() == signal.key) error("raw 토픽에 ${signal.key} 메시지가 와 있음") }
+            consumer.poll(Duration.ofMillis(500)).forEach { if (it.topic() == signal.topic) error("${signal.topic} 에 메시지가 와 있음") }
         }
     }
 
@@ -128,9 +128,10 @@ class OtlpGrpcReceiverTest(
                 counter.count(OtlpReceiveCounter.Signal.TRACES) - before shouldBe 2.0 // 스팬 2개를 보냈으니 2 증가
             }
 
-            Then("raw 토픽에 키 traces · 값은 받은 protobuf 그대로 · 보낸 쪽 주소가 메모로 붙는다") {
+            Then("raw.traces 에 키 없이(#306) · 값은 받은 protobuf 그대로 · 보낸 쪽 주소가 메모로 붙는다") {
                 // 읽은 바이트를 다시 풀어(parseFrom) 처음 보낸 요청과 같은지 본다 = 중간에 건드리지 않았다는 증거
                 val record = receivedFromRaw(RawSignal.TRACES)
+                record.key() shouldBe null // 키가 있으면 한 토픽이 전부 한 파티션으로 간다 (ADR #80)
                 ExportTraceServiceRequest.parseFrom(record.value()) shouldBe request
                 // 메모는 값 바이트를 건드리지 않는다. 위 단언이 그것을 증명하고 아래가 메모를 본다
                 loopback shouldContain peerAddressOf(record)
@@ -153,8 +154,9 @@ class OtlpGrpcReceiverTest(
                 counter.count(OtlpReceiveCounter.Signal.METRICS) - before shouldBe 1.0
             }
 
-            Then("raw 토픽에 키 metrics · 값은 받은 protobuf 그대로 · 보낸 쪽 주소가 메모로 붙는다") {
+            Then("raw.metrics 에 키 없이(#306) · 값은 받은 protobuf 그대로 · 보낸 쪽 주소가 메모로 붙는다") {
                 val record = receivedFromRaw(RawSignal.METRICS)
+                record.key() shouldBe null // 키가 있으면 한 토픽이 전부 한 파티션으로 간다 (ADR #80)
                 ExportMetricsServiceRequest.parseFrom(record.value()) shouldBe request
                 // 메모는 값 바이트를 건드리지 않는다. 위 단언이 그것을 증명하고 아래가 메모를 본다
                 loopback shouldContain peerAddressOf(record)
@@ -179,8 +181,9 @@ class OtlpGrpcReceiverTest(
                 counter.count(OtlpReceiveCounter.Signal.LOGS) - before shouldBe 3.0
             }
 
-            Then("raw 토픽에 키 logs · 값은 받은 protobuf 그대로 · 보낸 쪽 주소가 메모로 붙는다") {
+            Then("raw.logs 에 키 없이(#306) · 값은 받은 protobuf 그대로 · 보낸 쪽 주소가 메모로 붙는다") {
                 val record = receivedFromRaw(RawSignal.LOGS)
+                record.key() shouldBe null // 키가 있으면 한 토픽이 전부 한 파티션으로 간다 (ADR #80)
                 ExportLogsServiceRequest.parseFrom(record.value()) shouldBe request
                 // 메모는 값 바이트를 건드리지 않는다. 위 단언이 그것을 증명하고 아래가 메모를 본다
                 loopback shouldContain peerAddressOf(record)

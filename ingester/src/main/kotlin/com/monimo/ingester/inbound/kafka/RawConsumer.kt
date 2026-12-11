@@ -71,10 +71,14 @@ class RawConsumer(
     //
     // 커밋은 스프링이 아니라 여기서 직접 한다 (ack-mode: MANUAL). insert **전에** 묶음의 끝을 적어야 하기 때문이다 (BatchBoundary).
     // 그래서 consumer 를 같이 받는다. 이 함수는 컨슈머 스레드에서 불리므로 consumer 를 여기서 써도 된다
+    //
+    // concurrency = 한 리스너 안에서 동시에 읽는 컨슈머 수 (#306). 파티션 하나는 한 번에 컨슈머 하나만 읽으므로
+    // 파티션 수보다 크면 남는 컨슈머가 논다. 지금은 토픽마다 파티션이 1개라 기본 1 이다. 파티션을 늘리면 같이 올린다 (4-2)
+    // 이 클래스의 상태(BatchBoundary · RetryMeter)는 파티션마다 따로 들고 동시 맵이라 컨슈머가 여럿이어도 된다
     @KafkaListeners(
-        KafkaListener(id = "raw-traces", idIsGroup = false, topics = [RawTopics.TRACES]),
-        KafkaListener(id = "raw-metrics", idIsGroup = false, topics = [RawTopics.METRICS]),
-        KafkaListener(id = "raw-logs", idIsGroup = false, topics = [RawTopics.LOGS]),
+        KafkaListener(id = "raw-traces", idIsGroup = false, topics = [RawTopics.TRACES], concurrency = CONCURRENCY),
+        KafkaListener(id = "raw-metrics", idIsGroup = false, topics = [RawTopics.METRICS], concurrency = CONCURRENCY),
+        KafkaListener(id = "raw-logs", idIsGroup = false, topics = [RawTopics.LOGS], concurrency = CONCURRENCY),
     )
     fun onBatch(records: List<ConsumerRecord<String, ByteArray>>, consumer: Consumer<*, *>) {
         // 파티션마다 따로 묶는다. 이름표와 커밋이 파티션 단위라서다. 지금은 토픽마다 파티션이 1개라 늘 한 덩어리다
@@ -125,7 +129,7 @@ class RawConsumer(
             }
         }
 
-        // 신호마다 표가 다르다. 토픽이 신호별이라 늘 한 묶음이지만, 신호는 토픽이 아니라 키로 정하므로 키로 가른다
+        // 신호마다 표가 다르다. 토픽이 신호별이라 늘 한 묶음이다 (신호를 토픽으로 정한다, #306)
         val stored = mutableListOf<Translated>()
         val splits = Splits()
         try {
@@ -203,7 +207,8 @@ class RawConsumer(
     // count 는 Collector 와 같은 단위로 센다 (스팬 수 · 메트릭 수 · 로그 레코드 수). check-pipeline.sh 가 두 숫자를 대조하기 때문이다.
     // 메트릭은 "줄 수" 와 "메트릭 수" 가 다르다 : 히스토그램 하나가 .count · .sum · .min · .max 4줄이 된다
     private fun translate(record: ConsumerRecord<String, ByteArray>): Translated {
-        val signal = RawSignal.fromKey(record.key()) // 키("traces") → 항목(TRACES). 모르는 키면 예외가 난다
+        // 토픽 → 신호 (#306). 키는 보지 않는다 : 새 메시지는 키가 없고, 옛 메시지 · 되넣은 메시지의 키가 무엇이든 토픽이 이긴다
+        val signal = RawSignal.fromTopic(record.topic())
         val resources: List<Resource>
         val rows: Rows
         val count: Int
@@ -277,6 +282,9 @@ class RawConsumer(
     private class Splits(var pieces: Int = 0)
 
     private companion object {
+        // 환경변수 MONIMO_INGESTER_CONCURRENCY 로 바꾼다. 세 토픽에 같은 값을 쓴다
+        const val CONCURRENCY = "\${monimo.ingester.concurrency:1}"
+
         // 묶음 하나에서 들어가는 조각의 한도. 묶음의 최대 크기(max.poll.records)와 같다 = 끝까지 쪼갠다 (#300).
         // 이름표 기억(표마다 10,000개, #298)의 5% 다. 날짜가 걸친 조각은 ClickHouse 파티션 둘에 걸쳐 두 칸을 쓰는데 그래도 10% 다.
         // 기억이 100개이던 때는 50 이었고, 나쁜 레코드가 많으면 멀쩡한 레코드가 같이 raw.dlq 로 갔다.

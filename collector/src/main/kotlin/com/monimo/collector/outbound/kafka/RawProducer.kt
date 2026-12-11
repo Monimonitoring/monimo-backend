@@ -24,8 +24,9 @@ class RawProducer(private val kafkaTemplate: KafkaTemplate<String, ByteArray>) {
     // 기본값을 두지 않는다 : 깜빡하면 메모가 조용히 빠져 화면 칸이 비는데 그걸 알아챌 방법이 없다
     fun send(signal: RawSignal, payload: ByteArray, peerAddress: String?): CompletableFuture<SendResult<String, ByteArray>> {
         val headers = peerAddress?.let { listOf(RecordHeader(RawHeaders.PEER_ADDRESS, it.toByteArray())) } // 값은 UTF-8 바이트 (Kafka 헤더는 byte[] 다)
-        // 파티션 · 타임스탬프는 null 로 둬서 Kafka 가 고르게 한다 (토픽마다 파티션이 1개라 고를 것이 하나다).
-        // 키는 토픽이 갈린 뒤에도 그대로 둔다 : DLQ 되넣기가 키로 원래 토픽을 고르고(#195) 모르는 키가 독성 분류다(ADR #51)
-        return kafkaTemplate.send(ProducerRecord(signal.topic, null, null, signal.key, payload, headers))
+        // 파티션 · 타임스탬프 · **키**를 null 로 둔다 (#306, ADR #80). 키가 없으면 Kafka 가 파티션을 고르게 나눠 담는다.
+        // 전에는 키에 신호 이름을 넣었는데, 한 토픽의 키가 모두 같아서 파티션을 늘려도 전부 한 칸으로 갔다.
+        // 어느 신호인지는 토픽이 말한다. 순서는 필요 없다 : ClickHouse 가 데이터 안의 시각으로 정렬한다
+        return kafkaTemplate.send(ProducerRecord<String, ByteArray>(signal.topic, null, null, null, payload, headers))
     }
 }
