@@ -26,7 +26,7 @@ data class SelfCheckProperties(
     // 컨슈머 랙 (ADR #75). 가장 오래 밀린 레코드가 Kafka 에 들어온 뒤 이보다 오래 처리되지 않았으면 적재가 밀린 것.
     // 묶음 insert(ADR #76) 뒤 평소에는 1초 아래다(목표 부하 p95 0.2 ~ 0.3초, 순간 최대 약 4초).
     // 60초 = Ingester 를 다시 띄울 때(배포 · 재시작) 생기는 랙보다 길고, 장애는 약 70초(+ 재는 주기 10초) 안에 잡는다 (ADR #77).
-    // ClickHouse 가 멈추면 Ingester 는 설계대로 최대 10분 기다리는데(ADR #51), 그 10분을 조용히 보내지 않게 하는 값이다
+    // ClickHouse 가 멈추면 Ingester 는 설계대로 들어갈 때까지 다시 넣으며 기다린다(ADR #78). 그 시간을 조용히 보내지 않게 하는 값이다
     val ingesterMaxLagAge: Duration = Duration.ofSeconds(60),
     // Ingester 가 랙을 10초마다 잰다. 6번 못 재면 숫자가 낡은 것으로 친다 (Kafka 에 못 묻고 있다)
     val ingesterMaxRefreshAge: Duration = Duration.ofSeconds(60),

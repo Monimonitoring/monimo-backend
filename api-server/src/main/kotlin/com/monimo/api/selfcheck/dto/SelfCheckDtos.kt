@@ -41,6 +41,12 @@ data class OutboxCheck(
 //   topic            그 토픽 (raw.traces 등)
 //   lag_records      그 토픽에 밀린 레코드 수
 //   refresh_age_sec  Ingester 가 랙을 마지막으로 끝까지 잰 뒤 흐른 초. refresh_max_sec 를 넘으면 숫자가 낡은 것이라 ok=false · error=stale
+//   retrying_sec     Ingester 가 못 넣고 다시 넣고 있는 묶음이 처음 실패한 뒤 흐른 초 (#302, ADR #79). 다시 넣는 것이 없으면 0.
+//                    null 이면 모름 : Ingester 가 이 숫자를 안 내놓거나(#300 전 버전) 못 읽었다
+//   retry_reason     그 이유. transient = 저장소가 못 받는다 (ClickHouse 가 죽음 · 안 닿음 · 과부하) · unknown = 처음 보는 실패. 다시 넣는 것이 없으면 null
+//   읽는 법 : ok=false 인데 retrying_sec 가 0 이면 넣고는 있는데 느린 것, 0 보다 크면 못 넣고 있는 것이다.
+//   이 둘은 판정에 안 쓴다 (ok 는 랙으로만 정한다). **물어본 Ingester 가 맡은 파티션의 것만 담긴다** : Ingester 가 여러 대면
+//   다른 대가 막혀 있어도 0 으로 나올 수 있다. 랙(age_sec)은 그룹 전체를 재므로 어느 대에 물어도 같다
 // error : unreachable = 게이지를 못 읽음 (Ingester 가 죽었거나 · 주소가 틀렸거나 · 막 켜져 아직 한 번도 못 잼) · stale = 읽었지만 Ingester 가 Kafka 에 못 묻고 있음
 data class IngesterLagCheck(
     val ok: Boolean,
@@ -50,5 +56,7 @@ data class IngesterLagCheck(
     val lagRecords: Double? = null,
     val refreshAgeSec: Double? = null,
     val refreshMaxSec: Long,
+    val retryingSec: Double? = null,
+    val retryReason: String? = null,
     val error: String? = null,
 )

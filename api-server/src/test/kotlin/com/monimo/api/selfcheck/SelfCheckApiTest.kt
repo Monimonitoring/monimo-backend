@@ -57,9 +57,10 @@ class FakeGauge : AutoCloseable {
 }
 
 // 가짜 Ingester 관리 포트. 게이지가 여럿(refresh.age · 토픽별 lag.age · lag.records)이라 「이름?tag=..」 마다 값을 따로 둔다.
-// 정해 두지 않은 게이지는 0, down=true 면 전부 404 (Ingester 가 죽음)
+// 정해 두지 않은 게이지는 0, down=true 면 전부 404 (Ingester 가 죽음), missing 에 넣은 이름은 그것만 404 (그 게이지가 없는 옛 Ingester)
 class FakeIngester : AutoCloseable {
     val values = ConcurrentHashMap<String, Double>()
+    val missing: MutableSet<String> = ConcurrentHashMap.newKeySet()
     @Volatile var down = false
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
@@ -67,14 +68,15 @@ class FakeIngester : AutoCloseable {
             val name = ex.requestURI.path.removePrefix("/actuator/metrics/")
             val key = ex.requestURI.rawQuery?.let { "$name?${URLDecoder.decode(it, Charsets.UTF_8)}" } ?: name
             val v = values[key] ?: 0.0
-            val bytes = if (down) ByteArray(0) else """{"name":"x","measurements":[{"statistic":"VALUE","value":$v}]}""".toByteArray()
-            ex.sendResponseHeaders(if (down) 404 else 200, bytes.size.toLong())
+            val gone = down || name in missing
+            val bytes = if (gone) ByteArray(0) else """{"name":"x","measurements":[{"statistic":"VALUE","value":$v}]}""".toByteArray()
+            ex.sendResponseHeaders(if (gone) 404 else 200, bytes.size.toLong())
             ex.responseBody.use { it.write(bytes) }
         }
         start()
     }
 
-    fun reset() { values.clear(); down = false }
+    fun reset() { values.clear(); missing.clear(); down = false }
     val baseUrl get() = "http://127.0.0.1:${server.address.port}"
     override fun close() = server.stop(0)
 }
@@ -283,6 +285,65 @@ class SelfCheckApiTest(
                 d["refresh_age_sec"].asDouble() shouldBe 4.0
                 d["error"].isNull shouldBe true
             }
+            Then("다시 넣고 있는 것은 없다 : 넣고는 있는데 느린 것이다 (retrying_sec 0 · retry_reason null)") {
+                d["retrying_sec"].asDouble() shouldBe 0.0
+                d["retry_reason"].isNull shouldBe true
+            }
+        }
+    }
+
+    // 왜 밀렸나 (#302, ADR #79). 게이지 이름 · tag 모양은 Ingester 의 RetryMeter 와 같다
+    Given("ClickHouse 가 죽어 raw.logs 를 95초째 못 넣고 있다 (raw.traces 는 처음 보는 실패로 10초째)") {
+        fakes.ingester.reset()
+        fakes.ingester.values["monimo.ingester.consumer.lag.age?tag=topic:raw.logs"] = 97.0
+        fakes.ingester.values["monimo.ingester.retry.waiting.seconds?tag=topic:raw.logs&tag=reason:transient"] = 95.0
+        fakes.ingester.values["monimo.ingester.retry.waiting.seconds?tag=topic:raw.traces&tag=reason:unknown"] = 10.0
+
+        When("부르면") {
+            val d = data(call())["ingester"]
+
+            Then("랙으로 ok=false 이고, 가장 오래 막힌 것과 그 이유가 실린다 : 95초 · transient") {
+                d["ok"].asBoolean() shouldBe false
+                d["age_sec"].asDouble() shouldBe 97.0
+                d["retrying_sec"].asDouble() shouldBe 95.0
+                d["retry_reason"].asText() shouldBe "transient"
+            }
+        }
+    }
+
+    Given("다시 넣고 있는 묶음이 있지만 랙은 아직 기준 아래다 (랙 20초 · 재시도 300초)") {
+        fakes.ingester.reset()
+        fakes.ingester.values["monimo.ingester.consumer.lag.age?tag=topic:raw.metrics"] = 20.0
+        fakes.ingester.values["monimo.ingester.retry.waiting.seconds?tag=topic:raw.metrics&tag=reason:unknown"] = 300.0
+
+        When("부르면") {
+            val d = data(call())["ingester"]
+
+            Then("ok 는 랙으로만 정한다 : ok=true. 원인 칸은 그대로 실린다") {
+                d["ok"].asBoolean() shouldBe true
+                d["retrying_sec"].asDouble() shouldBe 300.0
+                d["retry_reason"].asText() shouldBe "unknown"
+            }
+        }
+    }
+
+    Given("Ingester 가 재시도 게이지를 안 내놓는다 (#300 전 버전) 그리고 raw.metrics 가 150초째 밀려 있다") {
+        fakes.ingester.reset()
+        fakes.ingester.missing += "monimo.ingester.retry.waiting.seconds"
+        fakes.ingester.values["monimo.ingester.consumer.lag.age?tag=topic:raw.metrics"] = 150.0
+
+        When("부르면") {
+            val d = data(call())["ingester"]
+
+            Then("랙 판정은 그대로다 : ok=false · 150초 · error 없음") {
+                d["ok"].asBoolean() shouldBe false
+                d["age_sec"].asDouble() shouldBe 150.0
+                d["error"].isNull shouldBe true
+            }
+            Then("원인 칸만 모름(null)이다 : 0 으로 치지 않는다") {
+                d["retrying_sec"].isNull shouldBe true
+                d["retry_reason"].isNull shouldBe true
+            }
         }
     }
 
@@ -312,6 +373,10 @@ class SelfCheckApiTest(
                 d["ok"].asBoolean() shouldBe false
                 d["age_sec"].isNull shouldBe true
                 d["error"].asText() shouldBe "unreachable"
+            }
+            Then("원인 칸도 모름(null)이다") {
+                d["retrying_sec"].isNull shouldBe true
+                d["retry_reason"].isNull shouldBe true
             }
         }
     }

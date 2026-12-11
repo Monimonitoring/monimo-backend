@@ -1,0 +1,41 @@
+t	phase	ok	age_sec	topic	lag_records	retrying_sec	retry_reason	error
+0	before	True	0.0	raw.traces	0.0	0.0		
+6	before	True	0.0	raw.traces	0.0	0.0		
+11	before	True	0.0	raw.traces	0.0	0.0		
+16	before	True	0.0	raw.traces	0.0	0.0		
+21	fault	True	0.0	raw.traces	0.0	0.0		
+26	fault	True	0.0	raw.traces	0.0	0.0		
+31	fault	True	4.605	raw.metrics	1.0	0.0		
+36	fault	True	4.605	raw.metrics	1.0	0.0		
+41	fault	True	14.617	raw.metrics	6.0	0.0		
+46	fault	True	14.617	raw.metrics	6.0	0.0		
+51	fault	True	24.637	raw.metrics	11.0	0.0		
+56	fault	True	24.637	raw.metrics	11.0	0.798	transient	
+61	fault	True	34.656	raw.metrics	16.0	5.853	transient	
+66	fault	True	34.656	raw.metrics	16.0	10.912	transient	
+71	fault	True	44.671	raw.metrics	21.0	15.976	transient	
+76	fault	True	44.671	raw.metrics	21.0	21.033	transient	
+81	fault	True	54.69	raw.metrics	26.0	26.074	transient	
+87	fault	True	54.69	raw.metrics	26.0	31.144	transient	
+92	fault	False	64.709	raw.metrics	31.0	36.214	transient	
+97	fault	False	64.709	raw.metrics	31.0	41.278	transient	
+102	fault	False	74.729	raw.metrics	36.0	46.348	transient	
+107	fault	False	74.729	raw.metrics	36.0	51.414	transient	
+112	fault	False	84.741	raw.metrics	41.0	56.483	transient	
+117	fault	False	84.741	raw.metrics	41.0	61.539	transient	
+122	fault	False	94.753	raw.metrics	46.0	66.583	transient	
+127	fault	False	94.753	raw.metrics	46.0	71.639	transient	
+132	fault	False	104.772	raw.metrics	51.0	76.704	transient	
+137	fault	False	104.772	raw.metrics	51.0	81.765	transient	
+142	after	False	114.788	raw.metrics	56.0	87.027	transient	
+147	after	False	114.788	raw.metrics	56.0	0.0		
+153	after	True	0.0	raw.traces	0.0	0.0		
+158	after	True	0.0	raw.traces	0.0	0.0		
+163	after	True	0.0	raw.traces	0.0	0.0		
+168	after	True	0.0	raw.traces	0.0	0.0		
+173	after	True	0.0	raw.traces	0.0	0.0		
+178	after	True	0.0	raw.traces	0.0	0.0		
+183	after	True	0.0	raw.traces	0.0	0.0		
+188	after	True	0.0	raw.traces	0.0	0.0		
+193	after	True	0.0	raw.traces	0.0	0.0		
+198	after	True	0.0	raw.traces	0.0	0.0		

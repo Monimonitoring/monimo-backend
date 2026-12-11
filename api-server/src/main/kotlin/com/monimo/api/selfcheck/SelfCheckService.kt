@@ -99,6 +99,11 @@ class SelfCheckService(
     // 낡음을 먼저 본다 : Ingester 가 Kafka 에 못 묻고 있으면 랙 숫자는 마지막으로 잰 값에 멈춰 있어 0 이어도 믿을 수 없다.
     // 읽기는 세 번에 끝난다 : refresh.age → 토픽 셋의 age(동시에) → 가장 늦은 토픽의 records. 각각 게이지 기한(2초)이라
     // Ingester 가 느리게라도 답하면 최대 6초, 죽었으면 첫 읽기에서 끝난다. Watchdog 의 호출 기한(10초) 안이다
+    //
+    // 왜 밀렸는지를 같이 싣는다 (#302, ADR #79). 랙만으로는 「넣고는 있는데 느린 것」 과 「못 넣고 다시 넣는 중」 을 못 가른다.
+    // Ingester 가 #300 으로 내놓는 재시도 게이지(토픽 셋 × 이유 둘)를 토픽 age 와 **같이** 읽어 시간이 더 들지 않게 한다.
+    // 이 칸은 판정에 쓰지 않는다 : ok 는 랙으로만 정한다. 못 읽어도(옛 Ingester 에는 이 게이지가 없다) 칸만 비운다.
+    // 랙을 못 읽어 unreachable 로 먼저 나가면 띄워 둔 여섯 읽기는 버려진다 : 게이지 기한(2초) 안에 스스로 끝난다
     private fun ingesterLag(): IngesterLagCheck {
         val url = props.ingesterManagementUrl
         val max = props.ingesterMaxLagAge.seconds
@@ -106,12 +111,19 @@ class SelfCheckService(
         val unreachable = IngesterLagCheck(ok = false, ageSec = null, maxSec = max, refreshMaxSec = refreshMax, error = "unreachable")
 
         val refresh = gauges.read(url, INGESTER_LAG_REFRESH_GAUGE) ?: return unreachable
-        val ages = RawTopics.ALL
+        val ageReads = RawTopics.ALL
             .associateWith { CompletableFuture.supplyAsync({ gauges.read(url, "$INGESTER_LAG_AGE_GAUGE?tag=topic:$it") }, executor) }
-            .mapValues { (_, read) -> read.join() ?: return unreachable }
+        val retries = RETRY_REASONS.flatMap { reason -> RawTopics.ALL.map { topic -> reason to topic } }
+            .map { (reason, topic) ->
+                reason to CompletableFuture.supplyAsync({ gauges.read(url, "$INGESTER_RETRY_WAITING_GAUGE?tag=topic:$topic&tag=reason:$reason") }, executor)
+            }
+        val ages = ageReads.mapValues { (_, read) -> read.join() ?: return unreachable }
         val (topic, age) = ages.maxBy { it.value }
         val records = gauges.read(url, "$INGESTER_LAG_RECORDS_GAUGE?tag=topic:$topic")
         val stale = refresh > refreshMax
+        // 여섯 중 하나라도 못 읽었으면 「모름」 이다 (0 으로 치지 않는다). 다 읽었으면 가장 오래 막힌 것 하나를 싣는다
+        val waiting = retries.map { (reason, read) -> reason to (read.join() ?: Double.NaN) }
+        val retry = waiting.takeIf { all -> all.none { it.second.isNaN() } }?.maxBy { it.second }
         return IngesterLagCheck(
             ok = !stale && age <= max,
             ageSec = age,
@@ -120,6 +132,8 @@ class SelfCheckService(
             lagRecords = records,
             refreshAgeSec = refresh,
             refreshMaxSec = refreshMax,
+            retryingSec = retry?.second,
+            retryReason = retry?.takeIf { it.second > 0 }?.first,
             error = if (stale) "stale" else null,
         )
     }
@@ -134,5 +148,9 @@ class SelfCheckService(
         const val INGESTER_LAG_AGE_GAUGE = "monimo.ingester.consumer.lag.age"
         const val INGESTER_LAG_RECORDS_GAUGE = "monimo.ingester.consumer.lag.records"
         const val INGESTER_LAG_REFRESH_GAUGE = "monimo.ingester.consumer.lag.refresh.age"
+
+        // Ingester 가 ADR #78 로 내놓는 「못 들어가서 다시 넣고 있는 묶음이 처음 실패한 뒤 지난 초」 (RetryMeter). topic · reason tag
+        const val INGESTER_RETRY_WAITING_GAUGE = "monimo.ingester.retry.waiting.seconds"
+        val RETRY_REASONS = listOf("transient", "unknown")
     }
 }
