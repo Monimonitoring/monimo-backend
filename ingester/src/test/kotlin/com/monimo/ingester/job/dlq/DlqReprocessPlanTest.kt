@@ -74,6 +74,26 @@ class DlqReprocessPlanTest : BehaviorSpec({
         }
     }
 
+    Given("원래 토픽 (되넣을 곳을 고르는 값, #306)") {
+        // 스프링은 이 머리말을 토픽 이름 글자(UTF-8)로 넣는다
+        fun headers(vararg pairs: Pair<String, ByteArray>) = RecordHeaders().apply { pairs.forEach { (k, v) -> add(RecordHeader(k, v)) } }
+
+        Then("글자를 그대로 읽는다") {
+            DlqReprocessPlan.originalTopic(headers(DlqReprocessPlan.HEADER_ORIGINAL_TOPIC to "raw.logs".toByteArray())) shouldBe "raw.logs"
+        }
+        Then("여러 장이면 마지막 것 : DLQ 를 두 번 거친 레코드") {
+            DlqReprocessPlan.originalTopic(
+                headers(DlqReprocessPlan.HEADER_ORIGINAL_TOPIC to "raw".toByteArray(), DlqReprocessPlan.HEADER_ORIGINAL_TOPIC to "raw.traces".toByteArray()),
+            ) shouldBe "raw.traces"
+        }
+        Then("없으면 null : 옛 키로 떨어진다") {
+            DlqReprocessPlan.originalTopic(headers()) shouldBe null
+        }
+        Then("비어 있으면 null") {
+            DlqReprocessPlan.originalTopic(headers(DlqReprocessPlan.HEADER_ORIGINAL_TOPIC to ByteArray(0))) shouldBe null
+        }
+    }
+
     Given("원래 발행 시각 (되넣은 구간을 찍는 값)") {
         // 스프링은 이 머리말을 8바이트 정수로 넣는다. 글자가 아니다
         fun longHeader(name: String, value: Long) = RecordHeaders().apply {

@@ -69,15 +69,15 @@ class OtlpGrpcMtlsRequireTest(
     ).also { it.subscribe(RawTopics.ALL) } // 토픽 셋을 한꺼번에 구독한다 (#281)
     afterSpec { consumer.close() }
 
-    // 한 손님이 세 신호를 잇달아 보내므로 한 번의 poll 에 세 메시지가 같이 올 수 있다. 읽은 것을 버리지 않고 모아 두고 키로 찾는다
+    // 한 손님이 세 신호를 잇달아 보내므로 한 번의 poll 에 세 메시지가 같이 올 수 있다. 읽은 것을 버리지 않고 모아 두고 토픽으로 찾는다
     val pending = ArrayDeque<ConsumerRecord<String, ByteArray>>()
     fun receivedFromRaw(signal: RawSignal): ConsumerRecord<String, ByteArray> {
         val deadline = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < deadline) {
-            pending.firstOrNull { it.key() == signal.key }?.let { pending.remove(it); return it }
+            pending.firstOrNull { it.topic() == signal.topic }?.let { pending.remove(it); return it }
             consumer.poll(Duration.ofMillis(500)).forEach { pending.addLast(it) }
         }
-        error("raw 토픽에 ${signal.key} 메시지가 10초 안에 안 옴")
+        error("${signal.topic} 에 메시지가 10초 안에 안 옴")
     }
 
     fun peerAddressOf(record: ConsumerRecord<String, ByteArray>): String? =

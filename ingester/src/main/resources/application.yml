@@ -48,6 +48,8 @@ server:
 # 환경변수로 덮어쓴다 : MONIMO_INGESTER_RETRY_MAX_INTERVAL=1m 같은 식
 monimo:
   ingester:
+    # 한 토픽을 동시에 읽는 컨슈머 수 (#306). 파티션 수보다 크면 남는 컨슈머가 논다. 지금은 파티션 1개라 1
+    concurrency: ${MONIMO_INGESTER_CONCURRENCY:1}
     retry:
       initial-interval: 2s
       multiplier: 2.0

@@ -29,7 +29,7 @@ class RawMessageFormatTest : BehaviorSpec({
                 RawTopics.ALL shouldBe listOf("raw.traces", "raw.metrics", "raw.logs")
             }
 
-            Then("신호마다 자기 토픽을 들고 있다 : Collector 가 보낼 곳을 키가 아니라 이것으로 고른다") {
+            Then("신호마다 자기 토픽을 들고 있다 : Collector 가 보낼 곳을 이것으로 고른다") {
                 RawSignal.TRACES.topic shouldBe "raw.traces"
                 RawSignal.METRICS.topic shouldBe "raw.metrics"
                 RawSignal.LOGS.topic shouldBe "raw.logs"
@@ -45,12 +45,42 @@ class RawMessageFormatTest : BehaviorSpec({
             }
         }
 
+        When("토픽으로 신호를 고르면 (#306)") {
+            Then("토픽 셋이 각자 자기 신호다 : Ingester 가 어느 protobuf 로 풀지 정하는 방법") {
+                RawSignal.entries.forEach { RawSignal.fromTopic(it.topic) shouldBe it }
+            }
+
+            Then("모르는 토픽은 전용 예외다 : Ingester 가 독성으로 분류한다 (ADR `#51`)") {
+                shouldThrow<UnknownRawKeyException> { RawSignal.fromTopic("raw") }
+            }
+        }
+
+        When("DLQ 레코드를 되넣을 토픽을 고르면 (#306)") {
+            Then("원래 토픽 헤더가 있으면 그것이다 : 키가 없는 새 레코드") {
+                RawSignal.topicOf("raw.logs", null) shouldBe "raw.logs"
+            }
+
+            Then("원래 토픽 헤더가 키보다 앞선다") {
+                RawSignal.topicOf("raw.logs", "traces") shouldBe "raw.logs"
+            }
+
+            Then("헤더가 없거나 raw 토픽이 아니면 옛 키로 고른다 : #306 전에 DLQ 에 들어간 레코드") {
+                RawSignal.topicOf(null, "metrics") shouldBe "raw.metrics"
+                RawSignal.topicOf("raw", "metrics") shouldBe "raw.metrics" // #281 전 옛 토픽 raw
+            }
+
+            Then("둘 다 모르면 null 이다 : 되넣기가 건너뛴다") {
+                RawSignal.topicOf(null, null) shouldBe null
+                RawSignal.topicOf("raw", "spans") shouldBe null
+            }
+        }
+
         When("신호 키를 보면") {
             Then("traces · metrics · logs 셋이고 글자가 이것뿐이다") {
                 RawSignal.entries.map { it.key } shouldBe listOf("traces", "metrics", "logs")
             }
 
-            Then("키 글자로 신호를 되찾을 수 있다 : Ingester 가 어느 protobuf 로 풀지 정하는 방법") {
+            Then("옛 키 글자로 신호를 되찾을 수 있다 : #306 전 메시지") {
                 RawSignal.entries.forEach { RawSignal.fromKey(it.key) shouldBe it }
             }
 

@@ -32,11 +32,12 @@ class RawConsumerBatchTest : BehaviorSpec({
     val partition = TopicPartition(RawSignal.TRACES.topic, 0)
 
     // 스팬 하나짜리 트레이스 레코드. 스팬 이름으로 레코드를 알아본다
-    fun record(offset: Long, spanName: String = "span-$offset", value: ByteArray? = null): ConsumerRecord<String, ByteArray> {
+    // 키는 비운다 : Collector 가 #306 부터 키 없이 보낸다
+    fun record(offset: Long, spanName: String = "span-$offset", value: ByteArray? = null, key: String? = null): ConsumerRecord<String, ByteArray> {
         val request = ExportTraceServiceRequest.newBuilder()
             .addResourceSpans(ResourceSpans.newBuilder().addScopeSpans(ScopeSpans.newBuilder().addSpans(Span.newBuilder().setName(spanName))))
             .build()
-        return ConsumerRecord(partition.topic(), partition.partition(), offset, RawSignal.TRACES.key, value ?: request.toByteArray())
+        return ConsumerRecord(partition.topic(), partition.partition(), offset, key, value ?: request.toByteArray())
     }
 
     // 시험 하나에 쓰는 것들. 저장소가 받은 것(이름표 → 스팬 이름들)과 raw.dlq 로 간 offset 을 적어 둔다
@@ -76,6 +77,16 @@ class RawConsumerBatchTest : BehaviorSpec({
         }
         Then("스팬 5건으로 센다") {
             fixture.counter.count(RawSignal.TRACES) shouldBe 5.0
+        }
+    }
+
+    Given("키가 제각각인 레코드 (#306 : 새 레코드는 키 없음 · 옛 레코드는 신호 이름 · 잘못 붙은 키)") {
+        val fixture = Fixture()
+        fixture.consumer.onBatch(listOf(record(1000), record(1001, key = "traces"), record(1002, key = "logs")), fixture.kafka)
+
+        Then("키는 보지 않고 토픽(raw.traces)대로 셋 다 스팬으로 넣는다") {
+            fixture.saved shouldContainExactly listOf("raw.traces-0-1000-1002" to listOf("span-1000", "span-1001", "span-1002"))
+            fixture.dlq shouldBe emptyList()
         }
     }
 
