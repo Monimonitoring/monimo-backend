@@ -43,17 +43,15 @@ spring:
 server:
   port: 8082
 
-# 적재 실패 때 얼마나 기다리나 (ADR #51). 실패 종류마다 다르다 : 확실한 일시 장애 10분 · 모르는 실패 1분 · 독성 0.
-# 지금까지는 이 설정이 없어 스프링 기본값(간격 0초 × 10회 = 약 4초)이 쓰였고 그 뒤 메시지를 버렸다.
-# 환경변수로 덮어쓴다 : MONIMO_INGESTER_RETRY_TRANSIENT_MAX_ELAPSED=20m 같은 식
+# 적재 실패 때 다시 넣는 간격 (ADR #51 · #78). 묶음이 못 들어가면 2초 → 4초 → ... → 30초마다 들어갈 때까지 다시 넣는다.
+# 총 시간의 한도는 없다 (#300) : 전에는 일시 장애 10분 · 모르는 실패 1분 뒤 raw.dlq 로 보냈다. 독성만 바로 raw.dlq 로 간다.
+# 환경변수로 덮어쓴다 : MONIMO_INGESTER_RETRY_MAX_INTERVAL=1m 같은 식
 monimo:
   ingester:
     retry:
       initial-interval: 2s
       multiplier: 2.0
       max-interval: 30s
-      transient-max-elapsed: 10m
-      unknown-max-elapsed: 1m
       dlq-topic: raw.dlq
     # 컨슈머 랙을 리스너 밖에서 잰다 (ADR #75, ConsumerLagProbe). 값은 게이지 셋으로만 내놓고 판정은 API server 자기 점검이 한다
     lag:

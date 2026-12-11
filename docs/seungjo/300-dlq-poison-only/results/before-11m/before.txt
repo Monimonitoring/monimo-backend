@@ -1,0 +1,4 @@
+received=51602.0
+consumed=130.0
+dlq=0.0
+load_rows=95300

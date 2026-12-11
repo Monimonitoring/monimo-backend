@@ -15,7 +15,7 @@ import java.time.format.DateTimeFormatter
 // 돌려주는 값은 쓴 바이트 수 (로그용)
 //
 // dedupToken 을 주면 insert_deduplication_token 으로 넘긴다 (#292). ClickHouse 는 그러면 내용의 지문 대신
-// 이 글자로 「이미 받은 묶음인가」 를 가린다. 표마다 최근 100개를 기억한다 (non_replicated_deduplication_window, #187).
+// 이 글자로 「이미 받은 묶음인가」 를 가린다. 표마다 최근 10,000개를 기억한다 (non_replicated_deduplication_window, #187 · #298).
 // MV 가 옮겨 적는 집계 표에도 같은 판정이 이어진다 (deduplicate_blocks_in_dependent_materialized_views = 1)
 internal fun Client.insertJsonEachRow(table: String, lines: List<String>, dedupToken: String? = null): Long {
     val payload = lines.joinToString("\n").toByteArray()

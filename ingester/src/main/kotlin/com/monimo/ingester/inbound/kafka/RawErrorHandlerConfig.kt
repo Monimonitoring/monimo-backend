@@ -15,25 +15,23 @@ import org.springframework.util.backoff.ExponentialBackOff
 
 // RawConsumer.onBatch 가 예외를 던졌을 때 무엇을 할지 정하는 곳 (ADR #51).
 //
-// **묶음으로 받게 된 뒤(#292) 달라진 것** : 이 핸들러는 **기다렸다 다시 부르기만** 한다. 포기는 RawConsumer 가 한다.
+// **묶음으로 받게 된 뒤(#292) 달라진 것** : 이 핸들러는 **기다렸다 다시 부르기만** 한다.
 //   레코드 하나의 잘못(바이트가 깨짐 · ClickHouse 가 그 데이터를 거절)은 RawConsumer 가 직접 가려내 아래 rawDlqRecoverer 로 보낸다.
 //   그래서 여기까지 올라오는 예외는 **묶음 전체가 못 들어간 경우**(ClickHouse 가 죽음 · 느림 · 모르는 실패)뿐이다.
 //   스프링은 묶음 리스너의 예외를 「같은 레코드를 그대로 다시 넘겨주기」 로 재시도한다 (FallbackBatchErrorHandler).
 //   다시 poll 하지 않으므로 묶음의 경계가 그대로이고, 같은 이름표(DedupToken)로 다시 넣게 된다.
 //   기다리는 동안 스프링이 파티션을 pause 하고 poll 을 계속 돌려 max.poll.interval.ms(5분) 천장은 걸리지 않는다.
 //
-//   **얼마나 버티다 포기하나(일시 장애 10분 · 모르는 실패 1분)는 RawConsumer 가 센다.** 스프링에 맡기면 안 되는 이유 둘 :
-//     스프링은 시간을 다 쓰면 **poll 전체**를 복구 담당에 넘긴다. 그 안에는 이미 넣은 묶음도 있다. 그것이 raw.dlq 를 거쳐
-//       되넣어지면 새 자리 · 새 이름표를 받아 두 번 들어간다
-//     스프링은 처리 뒤 poll 의 끝을 커밋한다 (ackAfterHandle). 우리가 일부러 안 넣고 들고 있는 레코드까지 넘어가 버린다
-//   그래서 여기서는 대기에 끝을 두지 않고(2초 → 4초 → ... → 30초마다 계속), 스프링의 커밋을 끈다
+//   **대기에 끝이 없다** (#300, ADR #78). 전에는 RawConsumer 가 일시 장애 10분 · 모르는 실패 1분을 센 뒤 묶음을 raw.dlq 로 보냈다.
+//   지금은 들어갈 때까지 다시 넣는다(2초 → 4초 → ... → 30초마다 계속). 그동안 쌓이는 랙을 자기 점검이 알린다.
+//   스프링의 커밋은 끈다 : 처리 뒤 poll 의 끝을 커밋하면(ackAfterHandle) 우리가 일부러 안 넣고 들고 있는 레코드까지 넘어가 버린다
 //
 // 지금까지는 이 설정이 없어서 스프링 기본값(SeekUtils.DEFAULT_BACK_OFF = FixedBackOff(0, 9))이 쓰였다 :
 //   간격 0초로 10번(약 4초) 시도하고 → 기본 복구 담당(로그 한 줄)을 부르고 → 오프셋을 넘겼다.
 //   ClickHouse 가 10초만 죽어 있어도 그 사이 메시지가 영구 유실됐다. 직접 재현했다 (spans 226,417줄 그대로, 대조군 +4).
 //
 // 바꾼 것 : 복구 담당 = raw.dlq 로 보내기. 로그만 찍고 넘기는 기본값 대신 메시지를 옮겨 담는다.
-// 실패 종류마다 다른 대기 시간(FailureClassifier · RetryProperties)은 #292 부터 RawConsumer 가 본다
+// 실패 종류(FailureClassifier)는 RawConsumer 가 본다 : 독성이면 그 레코드만 raw.dlq 로, 아니면 예외를 여기로 올린다
 //
 // 이 빈을 만들어 두면 Spring Boot 가 리스너 컨테이너 팩토리에 자동으로 꽂는다
 @Configuration(proxyBeanMethods = false)
@@ -41,7 +39,7 @@ import org.springframework.util.backoff.ExponentialBackOff
 class RawErrorHandlerConfig {
 
     // 레코드 하나를 raw.dlq 로 보내는 담당. 부르는 곳은 RawConsumer 다 (#292) :
-    //   묶음 안에서 나쁜 레코드만 골라 보낼 때 · 묶음이 버티는 시간을 다 써서 통째로 보낼 때
+    //   묶음 안에서 나쁜 레코드만 골라 보낼 때 (#300 부터 이것뿐이다 : 못 들어간 묶음은 보내지 않고 계속 다시 넣는다)
     // 에러 핸들러에도 꽂아 둔다. 스프링이 「다시 해 볼 필요 없는 예외」 로 보는 몇 가지(ClassCastException 등)는 대기 없이
     // 바로 복구 담당으로 가는데, 그때 로그만 남기고 버리는 기본값 대신 raw.dlq 에 남게 하려는 것이다. 우리 코드에서는 나지 않는다
     @Bean
@@ -91,7 +89,7 @@ class RawErrorHandlerConfig {
 
     @Bean
     fun rawErrorHandler(rawDlqRecoverer: ConsumerAwareRecordRecoverer, properties: RetryProperties): DefaultErrorHandler {
-        // 2초 → 4초 → 8초 → 16초 → 30초 → 30초 ... 끝이 없다. 포기는 RawConsumer 가 한다
+        // 2초 → 4초 → 8초 → 16초 → 30초 → 30초 ... 끝이 없다 (ADR #78)
         val backOff = ExponentialBackOff(properties.initialInterval.toMillis(), properties.multiplier).apply {
             maxInterval = properties.maxInterval.toMillis()
         }

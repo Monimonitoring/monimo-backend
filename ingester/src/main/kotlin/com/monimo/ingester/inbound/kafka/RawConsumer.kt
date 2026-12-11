@@ -30,9 +30,7 @@ import com.monimo.common.kafka.RawTopics // 토픽 이름 상수 셋 (애너테�
 import org.springframework.kafka.annotation.KafkaListener // "이 함수가 토픽을 구독한다" 표시
 import org.springframework.kafka.annotation.KafkaListeners // 같은 함수에 리스너를 여럿 붙일 때
 import org.springframework.stereotype.Component
-import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 
 // raw 토픽에서 꺼내 protobuf 로 풀고, 우리 모델로 옮겨 ClickHouse 에 넣는 곳. 세 신호 모두.
 // 넣은 뒤에는 그 신호를 보낸 파드를 PG agents 표에 등록한다 (처음 보는 파드만).
@@ -56,14 +54,8 @@ class RawConsumer(
     private val serviceCatalog: ServiceCatalog, // PG 쪽 포트. 서비스 이름 목록 (읽기 전용)
     private val boundary: BatchBoundary, // 묶음의 경계를 Kafka 에 적어 두는 곳
     private val dlq: ConsumerAwareRecordRecoverer, // 레코드 하나를 raw.dlq 로 보내는 담당 (RawErrorHandlerConfig)
-    private val retry: RetryProperties, // 못 들어가는 묶음을 얼마나 버티다 raw.dlq 로 보내나
+    private val retryMeter: RetryMeter, // 못 들어가서 다시 넣고 있는 묶음을 숫자로 내놓는 곳
 ) : ConsumerSeekAware {
-
-    // 못 들어가고 있는 묶음과 처음 실패한 시각. 파티션마다 하나다 (묶음은 순서대로 넣으므로 막힌 것은 늘 하나뿐이다)
-    private val failing = ConcurrentHashMap<TopicPartition, Failing>()
-
-    // 지금 시각. 시험에서 시간을 돌려 보려고 바꿀 수 있게 뒀다
-    internal var now: () -> Instant = Instant::now
 
     // 스프링이 알아서 소비자를 만들어 poll 한 번에 받은 레코드를 통째로 이 함수에 넣어 준다 (spring.kafka.listener.type: batch).
     // 그룹 이름(ingester) · 바이트로 읽기 · 처음부터 읽기 · 한 번에 받는 개수는 application.yml 의 spring.kafka.consumer 가 정한다
@@ -104,10 +96,18 @@ class RawConsumer(
     }
 
     // 묶음 하나를 넣는다. 순서가 곧 규칙이다 :
-    //   ① 끝을 적는다 → ② 넣는다 → ③ 못 넣은 레코드를 raw.dlq 로 보낸다 → ④ 커밋한다
+    //   ① 끝을 적는다 → ② 넣는다 → ③ 나쁜 레코드를 raw.dlq 로 보낸다 → ④ 커밋한다
     // 어디서 죽어도 다시 뜨면 ① 의 메모대로 같은 묶음이 만들어지고, ② 는 같은 이름표라 ClickHouse 가 버린다.
     // ③ 을 ② 뒤에 두는 이유 : ② 가 일시 장애로 재시도되는 동안 같은 레코드를 raw.dlq 에 여러 번 보내지 않으려고.
-    // (③ 과 ④ 사이에서 죽으면 raw.dlq 에는 같은 레코드가 두 번 남는다. 유실보다 낫다고 보고 둔다)
+    // (③ 과 ④ 사이에서 죽으면 raw.dlq 에는 같은 레코드가 두 번 남는다. raw.dlq 로 가는 것은 나쁜 레코드뿐이고
+    //  되넣는 잡이 독성은 건너뛰므로 표는 안 틀어진다. raw.dlq 건수만 커 보인다 : ADR #78 잃는 것 ②)
+    //
+    // **raw.dlq 로 가는 것은 「다시 해도 똑같이 실패할 레코드」 뿐이다** (#300, ADR #78) :
+    //   풀거나 변환하다 실패한 레코드 · ClickHouse 가 데이터가 틀렸다고 거절한 레코드
+    // 묶음이 못 들어간 것(ClickHouse 가 죽음 · 느림 · 모르는 실패)은 보내지 않는다. 시간이 얼마가 지나든 예외를 올려
+    // 에러 핸들러가 기다렸다 같은 레코드로 다시 부르게 한다. 커밋을 안 하므로 그 묶음과 뒤에 오는 것은 Kafka 에 남아 있다(7일).
+    // 전에는 10분(일시 장애) · 1분(모르는 실패)을 버틴 뒤 묶음을 통째로 raw.dlq 로 보냈다 (ADR #51).
+    // 그러면 ClickHouse 가 15분 죽었을 때 멀쩡한 데이터가 raw.dlq 로 가서 사람이 되넣어야 돌아온다
     private fun load(consumer: Consumer<*, *>, partition: TopicPartition, batch: List<ConsumerRecord<String, ByteArray>>) {
         val first = batch.first().offset()
         val last = batch.last().offset()
@@ -130,16 +130,16 @@ class RawConsumer(
         val splits = Splits()
         try {
             translated.groupBy { it.signal }.forEach { (signal, items) -> insert(partition, signal, items, bad, stored, splits) }
-            failing.remove(partition)
+            retryMeter.cleared(partition)
         } catch (e: Exception) {
-            // 묶음이 못 들어갔다 (ClickHouse 가 죽음 · 느림 · 모르는 실패). 버티는 시간이 남았으면 예외를 올린다 :
-            // 에러 핸들러가 기다렸다가 같은 레코드로 다시 부른다. 시간을 다 썼으면 **이 묶음에서 못 넣은 것만** raw.dlq 로 보내고 넘어간다.
-            // 이미 넣은 조각은 보내지 않는다 : raw.dlq 를 거쳐 되넣으면 새 이름표를 받아 두 번 들어간다
-            if (!exhausted(partition, first, e)) throw e
-            val handled = (stored.map { it.record.offset() } + bad.map { it.first.offset() }).toSet()
-            val left = batch.filter { it.offset() !in handled }
-            log.error("{} 오프셋 {} ~ {} 를 버티는 시간 안에 못 넣었다. {}레코드를 raw.dlq 로 보낸다", partition, first, last, left.size, e)
-            left.forEach { bad += it to e }
+            // 묶음이 못 들어갔다 (ClickHouse 가 죽음 · 느림 · 모르는 실패). 그대로 올린다 :
+            // 에러 핸들러가 기다렸다가(2초 → 4초 → ... → 30초마다) 같은 레코드로 다시 부른다. 끝은 없다.
+            // 그사이 랙이 쌓여 자기 점검이 울고, 왜 막혔는지는 RetryMeter 의 숫자가 말한다
+            val reason = FailureClassifier.classify(e)
+            if (retryMeter.failed(partition, first, reason)) {
+                log.warn("{} 오프셋 {} ~ {} 를 못 넣었다 (reason={}). 들어갈 때까지 다시 넣는다", partition, first, last, reason.name.lowercase(), e)
+            }
+            throw e
         }
 
         bad.sortedBy { it.first.offset() }.forEach { (record, cause) -> dlq.accept(record, consumer, cause) }
@@ -154,25 +154,15 @@ class RawConsumer(
         log.debug("raw 소비: {} 오프셋 {} ~ {} ({}레코드, raw.dlq {}건)", partition, first, last, batch.size, bad.size)
     }
 
-    // 이 묶음이 버티는 시간을 다 썼나. 처음 실패한 시각부터 잰다 (ADR #51 의 세 단 : 일시 장애 10분 · 모르는 실패 1분).
-    // 시각은 메모리에만 있다. Ingester 가 다시 뜨면 처음부터 다시 잰다 : 안전한 쪽(더 기다림)이다
-    private fun exhausted(partition: TopicPartition, first: Long, failure: Exception): Boolean {
-        val at = now()
-        val since = failing.compute(partition) { _, old -> old?.takeIf { it.first == first } ?: Failing(first, at) }!!.since
-        val limit = if (FailureClassifier.classify(failure) == FailureClass.TRANSIENT) retry.transientMaxElapsed else retry.unknownMaxElapsed
-        if (Duration.between(since, at) < limit) return false
-        failing.remove(partition)
-        return true
-    }
-
     // 한 신호의 레코드들을 insert 한 번으로 넣는다. 넣은 것은 stored 에, 나쁜 것은 bad 에 더한다.
     //
     // ClickHouse 가 **데이터가 틀렸다** 고 거절하면(FailureClass.POISON) 묶음 전체가 안 들어간다. 어느 레코드가 나쁜지는 알려 주지 않는다.
     // 그래서 반으로 나눠 다시 넣는다. 나쁜 레코드가 하나면 500개 묶음도 insert 약 18번(2 × log₂500)으로 그 하나를 찾는다.
-    // 하나씩 500번 넣지 않는 이유 : ClickHouse 가 기억하는 이름표는 표마다 최근 100개다 (#187). 500번 넣다가 죽으면
-    // 앞쪽 이름표가 기억에서 밀려나 다시 뜬 뒤 중복이 된다.
-    // 나쁜 레코드가 많으면 반씩 나눠도 조각이 많아진다. 그래서 들어간 조각 수에 한도(MAX_PIECES)를 두고,
-    // 넘으면 더 쪼개지 않고 거절된 조각을 통째로 raw.dlq 로 보낸다.
+    // 하나씩 500번 넣지 않는 이유 : 나쁜 레코드가 없는 쪽 절반은 insert 한 번으로 끝나서 훨씬 빠르다.
+    // 들어간 조각마다 ClickHouse 의 이름표 기억을 한 칸씩 쓴다. 기억은 표마다 최근 10,000개다 (#298).
+    // 조각이 그보다 많아지면 쪼개 넣다 죽었을 때 앞쪽 이름표가 밀려나 다시 뜬 뒤 중복이 된다.
+    // 그래서 들어간 조각 수에 한도(MAX_PIECES)를 두고, 넘으면 더 쪼개지 않고 거절된 조각을 통째로 raw.dlq 로 보낸다.
+    // 한도가 묶음의 최대 크기(max.poll.records 500)와 같아서 지금은 닿지 않는다 : 끝까지 쪼개 나쁜 레코드만 보낸다.
     // 나누는 자리가 늘 가운데라, 같은 묶음이면 다시 해도 같은 조각 · 같은 이름표가 나온다
     //
     // 그 밖의 실패(ClickHouse 가 죽음 · 느림 · 모르는 실패)는 쪼개도 똑같이 실패하므로 그대로 올린다
@@ -255,12 +245,12 @@ class RawConsumer(
     // 그사이 다른 Ingester 가 그 파티션에 메모를 적고 죽었을 수 있다. 버려야 다음 묶음에서 Kafka 에 다시 묻는다
     override fun onPartitionsAssigned(assignments: Map<TopicPartition, Long>, callback: ConsumerSeekAware.ConsumerSeekCallback) {
         boundary.reset(assignments.keys)
-        assignments.keys.forEach(failing::remove)
+        assignments.keys.forEach(retryMeter::cleared)
     }
 
     override fun onPartitionsRevoked(partitions: Collection<TopicPartition>) {
         boundary.reset(partitions)
-        partitions.forEach(failing::remove)
+        partitions.forEach(retryMeter::cleared)
     }
 
     // 요청 안의 메트릭 개수. Collector(OtlpExportServices)가 세는 것과 같은 식
@@ -283,16 +273,15 @@ class RawConsumer(
         val count: Int,
     )
 
-    // 못 들어가고 있는 묶음(첫 offset 으로 알아본다)과 처음 실패한 시각
-    private class Failing(val first: Long, val since: Instant)
-
     // 묶음 하나를 쪼개 넣는 동안 들어간 조각 수
     private class Splits(var pieces: Int = 0)
 
     private companion object {
-        // 묶음 하나에서 들어가는 조각의 한도. 이름표 기억(표마다 100개)의 절반이다 :
-        // 날짜가 걸친 묶음은 조각 하나가 ClickHouse 파티션 둘에 걸쳐 기억 두 칸을 쓸 수 있다
-        const val MAX_PIECES = 50
+        // 묶음 하나에서 들어가는 조각의 한도. 묶음의 최대 크기(max.poll.records)와 같다 = 끝까지 쪼갠다 (#300).
+        // 이름표 기억(표마다 10,000개, #298)의 5% 다. 날짜가 걸친 조각은 ClickHouse 파티션 둘에 걸쳐 두 칸을 쓰는데 그래도 10% 다.
+        // 기억이 100개이던 때는 50 이었고, 나쁜 레코드가 많으면 멀쩡한 레코드가 같이 raw.dlq 로 갔다.
+        // max.poll.records 를 키우면 이 값과 기억 크기를 같이 본다
+        const val MAX_PIECES = 500
         val log = LoggerFactory.getLogger(RawConsumer::class.java) // 클래스가 있으니 클래스를 넘긴다 (로거 이름 자동)
     }
 }

@@ -1,0 +1,9 @@
+== pause-clickhouse · 초당 20 지표 · 평소 30초 → 장애 780초 → 회복 180초 · 기록 /Users/seungjo/monimo-lag-bench/dlq-300-before/long-1211202512/lag-pause-clickhouse-1211202513.tsv
+-- 30초 : 장애 시작
+-- 810초 : 되살림
+평소 : 밀린 시간 최대 0.0초 · 자기 점검 전부 ok yes
+랙이 생김 : 장애 시작 뒤 7초 (밀린 시간이 평소보다 1초 넘게 커진 첫 시점)
+장애 끝 무렵 : 레코드 389.0 · 775.712초 밀림 (장애 780초)
+따라잡음 : 되살린 뒤 8초 (밀린 시간이 평소 수준으로)
+가장 컸던 랙 : 레코드 389 · 775.7초
+참고 : 자기 점검 ok=false 는 장애 뒤 67초 (error=-, 기준값(monimo.self-check.ingester-max-lag-age)이 정하는 값)

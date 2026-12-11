@@ -1,0 +1,2 @@
+run	mode	rate	fault_sec	baseline_age_sec	before_all_ok	onset_sec	end_records	end_age_sec	caught_up_sec	max_lag_records	max_lag_age_sec	check_false_sec	check_errors
+1211202513	pause-clickhouse	20	780	0.0	True	7	389.0	775.712	8	389	775.7	67	
