@@ -44,7 +44,9 @@ class RawConsumerBatchTest : BehaviorSpec({
         val saved = mutableListOf<Pair<String?, List<String>>>()
         val dlq = mutableListOf<Long>()
         val kafka = MockConsumer<String, ByteArray>(OffsetResetStrategy.EARLIEST).apply { assign(listOf(TopicPartition(RawSignal.TRACES.topic, 0))) }
-        val counter = RawConsumeCounter(SimpleMeterRegistry())
+        val registry = SimpleMeterRegistry()
+        val counter = RawConsumeCounter(registry)
+        val retryMeter = RetryMeter(registry)
         private var attempts = 0
         private val spanStore = SpanStore { rows, token ->
             val names = rows.map { it.spanName }
@@ -54,8 +56,10 @@ class RawConsumerBatchTest : BehaviorSpec({
         val consumer = RawConsumer(
             counter, spanStore, MetricStore { _, _ -> }, LogStore { _, _ -> }, AgentRegistry { }, ServiceCatalog { emptySet() },
             BatchBoundary(), ConsumerAwareRecordRecoverer { record, _, _ -> dlq += record.offset() },
-            RetryProperties(), // 기본값 : 일시 장애 10분 · 모르는 실패 1분
+            retryMeter,
         )
+        fun waiting(reason: String) = registry.get(RetryMeter.WAITING_METRIC).tag("topic", RawSignal.TRACES.topic).tag("reason", reason).gauge().value()
+        fun attempts(reason: String) = registry.get(RetryMeter.ATTEMPTS_METRIC).tag("topic", RawSignal.TRACES.topic).tag("reason", reason).counter().count()
         fun committed() = kafka.committed(setOf(TopicPartition(RawSignal.TRACES.topic, 0))).values.single()
     }
 
@@ -181,49 +185,100 @@ class RawConsumerBatchTest : BehaviorSpec({
         }
     }
 
-    Given("ClickHouse 가 계속 죽어 있다") {
+    Given("ClickHouse 가 계속 죽어 있다 (#300)") {
         val fixture = Fixture { _, _ -> ConnectionInitiationException("Insert request failed", UnknownHostException("clickhouse")) }
         val records = (1000L..1004L).map { record(it) }
         val start = java.time.Instant.parse("2026-12-02T00:00:00Z")
-        fixture.consumer.now = { start }
+        fixture.retryMeter.now = { start }
         shouldThrow<ConnectionInitiationException> { fixture.consumer.onBatch(records, fixture.kafka) }
 
-        When("9분 뒤에 다시 불려도") {
-            fixture.consumer.now = { start.plusSeconds(9 * 60) }
-            Then("아직 버틴다 : 예외를 올리고 아무것도 보내지 않는다") {
+        When("처음 실패한 지 1시간이 지나 다시 불려도 (전에는 10분에 raw.dlq 로 보냈다)") {
+            fixture.retryMeter.now = { start.plusSeconds(60 * 60) }
+
+            Then("예외를 올리고 아무것도 보내지 않는다 : 묶음은 Kafka 에 남는다") {
                 shouldThrow<ConnectionInitiationException> { fixture.consumer.onBatch(records, fixture.kafka) }
                 fixture.dlq shouldBe emptyList()
                 fixture.committed().offset() shouldBe 1000L
+                fixture.committed().metadata() shouldBe "end=1004"
             }
-        }
-
-        When("처음 실패한 지 10분이 지나 다시 불리면") {
-            fixture.consumer.now = { start.plusSeconds(10 * 60) }
-            fixture.consumer.onBatch(records, fixture.kafka)
-
-            Then("그 묶음을 raw.dlq 로 보내고 커밋해 뒤를 막지 않는다") {
-                fixture.dlq shouldContainExactly (1000L..1004L).toList()
-                fixture.committed().offset() shouldBe 1005L
-                fixture.committed().metadata() shouldBe ""
+            Then("얼마나 막혀 있는지 숫자로 보인다 : transient 3600초 · 두 번 실패") {
+                fixture.waiting("transient") shouldBe 3600.0
+                fixture.waiting("unknown") shouldBe 0.0
+                fixture.attempts("transient") shouldBe 2.0
             }
         }
     }
 
-    Given("메모대로 자른 앞 묶음은 들어갔고 뒤 묶음이 버티는 시간을 다 썼다") {
+    Given("모르는 실패가 계속 난다 (#300)") {
+        val fixture = Fixture { _, _ -> IllegalStateException("처음 보는 실패") }
+        val records = (1000L..1004L).map { record(it) }
+        val start = java.time.Instant.parse("2026-12-02T00:00:00Z")
+        fixture.retryMeter.now = { start }
+        shouldThrow<IllegalStateException> { fixture.consumer.onBatch(records, fixture.kafka) }
+
+        When("처음 실패한 지 1시간이 지나 다시 불려도 (전에는 1분에 raw.dlq 로 보냈다)") {
+            fixture.retryMeter.now = { start.plusSeconds(60 * 60) }
+
+            Then("일시 장애와 같다 : 예외를 올리고 아무것도 보내지 않는다") {
+                shouldThrow<IllegalStateException> { fixture.consumer.onBatch(records, fixture.kafka) }
+                fixture.dlq shouldBe emptyList()
+                fixture.committed().offset() shouldBe 1000L
+            }
+            Then("이유는 unknown 으로 구별된다") {
+                fixture.waiting("unknown") shouldBe 3600.0
+                fixture.waiting("transient") shouldBe 0.0
+            }
+        }
+    }
+
+    Given("한 시간 막혀 있던 묶음 (#300)") {
+        var down = true
+        val fixture = Fixture { _, _ -> if (down) ConnectionInitiationException("Insert request failed", UnknownHostException("clickhouse")) else null }
+        val records = (1000L..1004L).map { record(it) }
+        val start = java.time.Instant.parse("2026-12-02T00:00:00Z")
+        fixture.retryMeter.now = { start }
+        shouldThrow<ConnectionInitiationException> { fixture.consumer.onBatch(records, fixture.kafka) }
+        fixture.retryMeter.now = { start.plusSeconds(60 * 60) }
+
+        When("ClickHouse 가 되살아나 다시 불리면") {
+            down = false
+            fixture.consumer.onBatch(records, fixture.kafka)
+
+            Then("같은 이름표로 들어가고 커밋된다 : raw.dlq 를 거치지 않는다") {
+                fixture.saved.map { it.first } shouldContainExactly listOf("raw.traces-0-1000-1004")
+                fixture.dlq shouldBe emptyList()
+                fixture.committed().offset() shouldBe 1005L
+            }
+            Then("막힌 시간이 0 으로 돌아온다") {
+                fixture.waiting("transient") shouldBe 0.0
+            }
+        }
+    }
+
+    Given("메모대로 자른 앞 묶음은 들어갔고 뒤 묶음이 계속 못 들어간다") {
         // 앞 묶음(1000 ~ 1004)은 들어가고 뒤 묶음은 계속 실패한다
         val fixture = Fixture { names, _ -> if ("span-1005" in names) ConnectionInitiationException("Insert request failed", UnknownHostException("clickhouse")) else null }
         BatchBoundary().open(fixture.kafka, partition, 1000, 1004)
         val records = (1000L..1009L).map { record(it) }
-        val start = java.time.Instant.parse("2026-12-02T00:00:00Z")
-        fixture.consumer.now = { start }
         shouldThrow<ConnectionInitiationException> { fixture.consumer.onBatch(records, fixture.kafka) }
-        fixture.consumer.now = { start.plusSeconds(10 * 60) }
-        fixture.consumer.onBatch(records, fixture.kafka)
 
-        Then("이미 넣은 앞 묶음은 raw.dlq 로 가지 않는다 : 되넣으면 새 이름표로 두 번 들어간다") {
-            fixture.dlq shouldContainExactly (1005L..1009L).toList()
+        Then("앞 묶음은 커밋되고 뒤 묶음은 raw.dlq 로 가지 않고 남는다") {
             fixture.saved.map { it.first } shouldContainExactly listOf("raw.traces-0-1000-1004")
-            fixture.committed().offset() shouldBe 1010L
+            fixture.dlq shouldBe emptyList()
+            fixture.committed().offset() shouldBe 1005L
+        }
+    }
+
+    Given("재시도를 기다리는 사이 파티션을 잃었다 (#300)") {
+        val fixture = Fixture { _, _ -> ConnectionInitiationException("Insert request failed", UnknownHostException("clickhouse")) }
+        val start = java.time.Instant.parse("2026-12-02T00:00:00Z")
+        fixture.retryMeter.now = { start }
+        shouldThrow<ConnectionInitiationException> { fixture.consumer.onBatch((1000L..1004L).map { record(it) }, fixture.kafka) }
+        fixture.retryMeter.now = { start.plusSeconds(120) }
+        fixture.consumer.onPartitionsRevoked(listOf(partition))
+
+        Then("막힌 시간이 0 으로 돌아온다 : 그 묶음은 이제 다른 Ingester 의 일이다") {
+            fixture.waiting("transient") shouldBe 0.0
         }
     }
 
@@ -232,12 +287,12 @@ class RawConsumerBatchTest : BehaviorSpec({
         val fixture = Fixture(rejects)
         fixture.consumer.onBatch((1000L..1199L).map { if (it % 2 == 0L) record(it, "BAD") else record(it) }, fixture.kafka)
 
-        Then("들어간 조각이 이름표 기억(100개) 안쪽이다 : 한도를 넘으면 더 쪼개지 않는다") {
-            (fixture.saved.size <= 50) shouldBe true
+        Then("나쁜 100개만 raw.dlq 로 간다 : 멀쩡한 레코드는 하나도 같이 가지 않는다 (#300. 한도가 50 이던 때는 같이 갔다)") {
+            fixture.dlq shouldContainExactly (1000L..1198L step 2).toList()
         }
-        Then("모든 레코드가 들어갔거나 raw.dlq 로 갔다 : 사라진 것이 없다") {
-            fixture.saved.sumOf { it.second.size } + fixture.dlq.size shouldBe 200
-            fixture.dlq.containsAll((1000L..1198L step 2).toList()) shouldBe true
+        Then("멀쩡한 100개는 전부 들어가고, 들어간 조각은 이름표 기억(10,000개) 안쪽이다") {
+            fixture.saved.sumOf { it.second.size } shouldBe 100
+            fixture.saved.size shouldBe 100
             fixture.committed().offset() shouldBe 1200L
         }
     }

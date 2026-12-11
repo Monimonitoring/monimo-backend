@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicReference
 //   monimo.ingester.consumer.lag.refresh.age     위 둘을 마지막으로 끝까지 잰 뒤 흐른 초. 못 재고 있으면 커진다
 //
 // 왜 Kafka 클라이언트가 스스로 내는 지표(records-lag-max)를 안 쓰나 : 그 값은 리스너가 poll 할 때만 갱신된다.
-// ClickHouse 가 막혀 리스너가 insert 를 붙잡고 있거나 pause 로 멈추면(ADR #51, 최대 10분) 값이 그대로 멈춘다.
+// ClickHouse 가 막혀 리스너가 insert 를 붙잡고 있거나 pause 로 멈추면(ADR #51 · #78, 들어갈 때까지) 값이 그대로 멈춘다.
 // 랙이 가장 클 때 숫자가 얼어붙는 셈이다. 그래서 리스너와 다른 스레드에서, 리스너가 남긴 커밋 자리를
 // Kafka 에 직접 묻는다 (LinkedIn Burrow 와 같은 생각 : 컨슈머의 자기 보고 대신 커밋을 밖에서 평가).
 //

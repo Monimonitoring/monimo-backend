@@ -308,9 +308,6 @@ services:
       CLICKHOUSE_HTTP_PORT: "8123"
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-monimo}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-monimo}
-      # 적재 실패 때 버티는 시간 (ADR #51). 기본값은 application.yml(10m · 1m). 빈 값이면 기본값으로 돌아간다
-      MONIMO_INGESTER_RETRY_TRANSIENT_MAX_ELAPSED: ${INGESTER_RETRY_TRANSIENT_MAX_ELAPSED:-10m}
-      MONIMO_INGESTER_RETRY_UNKNOWN_MAX_ELAPSED: ${INGESTER_RETRY_UNKNOWN_MAX_ELAPSED:-1m}
       # 컨슈머 랙을 재는 주기 (ADR #75). 실험할 때만 2s 처럼 줄인다 (docs/seungjo/lag-bench/plan.md)
       MONIMO_INGESTER_LAG_INTERVAL: ${INGESTER_LAG_INTERVAL:-10s}
       # 묶음 하나의 최대 레코드 수 (#292). 측정에서 50 · 100 · 250 · 500 으로 바꿔 가며 잰다 (docs/seungjo/lag-bench/sweep.sh)

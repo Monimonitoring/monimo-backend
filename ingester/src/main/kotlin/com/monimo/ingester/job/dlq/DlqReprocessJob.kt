@@ -133,7 +133,7 @@ class DlqReprocessJob(
                     )
                 }
                 commit(consumer, record)
-                // 구간은 **원래 raw 에 발행된** 시각으로 잡는다. DLQ 에 적힌 시각은 최대 10분 뒤라 엉뚱한 분을 가리킨다
+                // 구간은 **원래 raw 에 발행된** 시각으로 잡는다. DLQ 에 적힌 시각은 옮겨 적은 시각이라(#300 전의 레코드는 최대 10분 뒤) 엉뚱한 분을 가리킨다
                 val originalMs = DlqReprocessPlan.originalTimestamp(record.headers()) ?: record.timestamp()
                 acc.copy(read = read, replayed = acc.replayed + 1, window = acc.window.widen(originalMs))
             }

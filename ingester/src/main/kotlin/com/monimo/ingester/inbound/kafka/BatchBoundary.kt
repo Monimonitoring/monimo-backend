@@ -80,7 +80,7 @@ class BatchBoundary {
         partitions.forEach { clean.remove(it); carry.remove(it) }
     }
 
-    // 리밸런스로 파티션을 잃은 뒤의 커밋은 실패한다. 예외로 올리면 에러 핸들러가 이 묶음을 재시도하다 raw.dlq 로 보내는데,
+    // 리밸런스로 파티션을 잃은 뒤의 커밋은 실패한다. 예외로 올리면 에러 핸들러가 이 묶음을 끝없이 다시 넣는데(#300),
     // 그 묶음은 파티션을 받은 쪽이 이미 처리한다. 그래서 여기서 삼키고 「우리 것이 아니다」 로 알린다
     private fun commit(consumer: Consumer<*, *>, partition: TopicPartition, offset: OffsetAndMetadata): Boolean =
         try {

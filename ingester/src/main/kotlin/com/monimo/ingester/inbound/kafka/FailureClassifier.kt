@@ -6,11 +6,11 @@ import com.monimo.common.kafka.UnknownRawKeyException // 키가 traces · metric
 import com.google.protobuf.InvalidProtocolBufferException // Kafka 에서 꺼낸 바이트가 protobuf 가 아님
 import java.net.SocketTimeoutException // 응답을 기다리는 상한(socket timeout)을 넘김
 
-// 적재 실패 한 건이 세 종류 중 무엇인지 가른다 (ADR #51). 분류가 곧 "얼마나 기다리나" 를 정한다.
+// 적재 실패 한 건이 세 종류 중 무엇인지 가른다 (ADR #51). 분류가 곧 "기다리나 · raw.dlq 로 보내나" 를 정한다 (ADR #78).
 enum class FailureClass {
     POISON, // 데이터가 틀렸다. 다시 넣어도 똑같이 실패한다 → 재시도 없이 raw.dlq
-    TRANSIENT, // 저장소가 지금 못 받는다. 기다리면 된다 → 10분
-    UNKNOWN, // 둘 다 아니다. 안전한 쪽(재시도)으로 기울인다 → 1분
+    TRANSIENT, // 저장소가 지금 못 받는다. 기다리면 된다 → 들어갈 때까지 다시 넣는다
+    UNKNOWN, // 둘 다 아니다. 안전한 쪽(재시도)으로 기울인다 → 위와 같다. 지표의 reason=unknown 으로 구별한다
 }
 
 // 예외를 받아 FailureClass 를 돌려준다. 상태가 없어 object 다.
@@ -30,7 +30,7 @@ object FailureClassifier {
     //   41 CANNOT_PARSE_DATETIME · 72 CANNOT_PARSE_NUMBER
     val POISON_CODES: Set<Int> = setOf(117, 27, 53, 41, 72)
 
-    // 라이브러리 목록에 없지만 성격상 일시 장애라 긴 쪽으로 올리는 것. 빠뜨려도 UNKNOWN(1분) 으로 떨어지므로 유실은 아니다.
+    // 라이브러리 목록에 없지만 성격상 일시 장애라 긴 쪽으로 올리는 것. 빠뜨려도 UNKNOWN 으로 떨어져 똑같이 다시 넣는다. 지표의 reason 만 달라진다.
     //   243 NOT_ENOUGH_SPACE (디스크 꽉 참) · 745 SERVER_OVERLOADED · 439 CANNOT_SCHEDULE_TASK · 565 TOO_MANY_PARTITIONS
     //   319 UNKNOWN_STATUS_OF_INSERT (넣었는지 모른다) : #292 전에는 독성 쪽에 뒀다. 다시 넣으면 중복이 됐기 때문이다 (ADR #51 채택 ③).
     //       이제는 묶음마다 이름표(DedupToken)가 붙어 같은 묶음을 다시 넣으면 ClickHouse 가 버린다. 그래서 기다렸다 다시 넣는 쪽이 맞다.
