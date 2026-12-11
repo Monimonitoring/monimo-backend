@@ -30,7 +30,9 @@ jobs:
   docker-image:
     name: docker-image (${{ matrix.module }})
     needs: build
-    runs-on: ubuntu-latest
+    # arm 러너에서 만든다 : EKS 노드가 arm64(t4g · Graviton)라 amd64 이미지는 exec format error 로 죽는다.
+    # 공개 레포라 arm 러너가 무료다. QEMU 흉내 빌드(platforms: linux/arm64)는 Gradle 이 몇 배 느려서 안 쓴다 (deploy eks/README.md 4절)
+    runs-on: ubuntu-24.04-arm
     strategy:
       matrix:
         module: [collector, ingester, api-server, detector, notifier]
@@ -69,8 +71,9 @@ jobs:
           push: ${{ env.PUSH == 'true' }}
           # 태그는 커밋 SHA 하나만 : latest 는 ArgoCD 가 바뀐 것을 못 본다 (deploy docs/plan.md)
           tags: ${{ env.PUSH == 'true' && format('{0}/monimo/{1}:{2}', steps.ecr.outputs.registry, matrix.module, github.sha) || format('monimo/{0}:ci', matrix.module) }}
-          cache-from: type=gha,scope=${{ matrix.module }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.module }}
+          # 캐시 이름에 arm64 를 붙인다 : 예전 amd64 캐시와 섞이지 않게
+          cache-from: type=gha,scope=${{ matrix.module }}-arm64
+          cache-to: type=gha,mode=max,scope=${{ matrix.module }}-arm64
 
   # ECR 에 올린 다섯 이미지의 태그를 deploy 레포에 커밋한다 (배포 5단계 뒤 절반, ADR #62 H).
   # Argo CD 는 레지스트리가 아니라 Git 만 본다 : 이 커밋이 생겨야 "새 버전이 나왔다" 를 안다.
