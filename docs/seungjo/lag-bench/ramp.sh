@@ -23,7 +23,17 @@ WAIT_MAX=${WAIT_MAX:-60}
 # 단계 사이를 어떻게 비우나. wait = 랙 0 까지 기다린다(기본) · reset = Ingester 를 멈추고 그 신호 토픽 offset 을 끝으로 옮긴 뒤 다시 켠다.
 # reset 은 밀린 레코드를 버린다(로컬 시험 데이터). 천장보다 훨씬 많이 들어와 비우는 데 1시간 넘게 걸리는 신호(로그 1초 주기)에 쓴다
 DRAIN=${DRAIN:-wait}
-TEMPLATES=${TEMPLATES:?원본 폴더 (capture.py 가 떠 둔 곳)}
+# 부하 : loadgen = 가짜 인스턴스로 Collector 에 보낸다(기본) · replay = 떠 둔 raw 레코드를 Kafka 에 바로 넣는다 (#310, loadgen/replay.py)
+LOADER=${LOADER:-loadgen}
+if [ "$LOADER" = replay ]; then
+  POOL=${POOL:?replay.py dump 가 떠 둔 폴더}
+  # 인스턴스 하나가 만드는 raw 레코드/초 (2026-12-12 실측 : 인스턴스 500 · 120초 동안 오프셋 증가 logs 60,012 · traces 10,280 · metrics 1,091)
+  case "$SIGNAL" in logs) PER_INSTANCE=1.0 ;; traces) PER_INSTANCE=0.171 ;; metrics) PER_INSTANCE=0.0182 ;; esac
+  PER_INSTANCE=${PER_INSTANCE_OVERRIDE:-$PER_INSTANCE}
+  export LOADER PER_INSTANCE
+else
+  TEMPLATES=${TEMPLATES:?원본 폴더 (capture.py 가 떠 둔 곳)}
+fi
 OUT=${OUT:-/tmp/monimo-lag-bench/ramp}
 RUN=$(date +%m%d%H%M%S)
 DIR="$OUT/$SIGNAL-$RUN"
@@ -60,9 +70,17 @@ for n in $STEPS; do
   for _ in $(seq 1 "$DRAIN_MAX"); do lag_zero && break; sleep 1; done
   start=$(date +%s)
   docker rm -f monimo-lag-loadgen > /dev/null 2>&1
-  docker run -d --name monimo-lag-loadgen --network monimo-dev -v "$TEMPLATES:/templates" -v "$DIR:/out" \
-    monimo-lag-loadgen:dev loadgen.py --instances "$n" --signals "$SIGNAL" --duration "$STEP_SEC" \
-    --workers "$WORKERS" --stats "/out/loadgen-$n.tsv" > /dev/null
+  if [ "$LOADER" = replay ]; then
+    # Collector 를 건너뛰고 raw 토픽에 직접 넣는다 (#310). 인스턴스 하나의 레코드/초는 500 인스턴스 실측에서 나눈 값
+    rate=$(python3 -c "print($n * $PER_INSTANCE)")
+    docker run -d --name monimo-lag-loadgen --network monimo-dev -v "$POOL:/pool" -v "$DIR:/out" \
+      monimo-lag-loadgen:dev replay.py replay --signal "$SIGNAL" --rate "$rate" --duration "$STEP_SEC" \
+      --stats "/out/loadgen-$n.tsv" > /dev/null || { echo "-- 부하 도구를 못 띄웠다 : 멈춘다"; exit 1; }
+  else
+    docker run -d --name monimo-lag-loadgen --network monimo-dev -v "$TEMPLATES:/templates" -v "$DIR:/out" \
+      monimo-lag-loadgen:dev loadgen.py --instances "$n" --signals "$SIGNAL" --duration "$STEP_SEC" \
+      --workers "$WORKERS" --stats "/out/loadgen-$n.tsv" > /dev/null
+  fi
   echo "-- 인스턴스 $n 시작"
   last=-1
   while :; do
