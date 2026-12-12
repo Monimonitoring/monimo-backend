@@ -1,5 +1,6 @@
 """ramp.sh 결과를 단계마다 한 줄로 접는다 : 넣은 양 · 랙(p50 · p95 · 최대 · 기울기) · 비우는 시간 · CPU · insert 시간"""
 import csv
+import os
 import statistics as st
 import sys
 from collections import defaultdict
@@ -52,6 +53,8 @@ for n in steps:
     sent = [num(r["items_per_s"]) for r in csv.DictReader(open(f"{d}/loadgen-{n}.tsv"), delimiter="\t") if r["signal"] == signal]
     sent = [x for x in sent if x]
     target = {"traces": int(n) * 10 * 13.3, "logs": int(n) * 10 * 0.67}.get(signal)
+    if os.environ.get("LOADER") == "replay":  # replay 는 항목이 아니라 raw 레코드를 센다 (#310)
+        target = int(n) * float(os.environ["PER_INSTANCE"])
     sent_s = f"{st.mean(sent[1:-1] or sent):,.0f}" if sent else "-"
     sent_s += f"({target:,.0f})" if target else ""
     c = "/".join(f"{st.mean(cpu[(n, k)]):.0f}" if cpu[(n, k)] else "-" for k in

@@ -312,6 +312,8 @@ services:
       MONIMO_INGESTER_LAG_INTERVAL: ${INGESTER_LAG_INTERVAL:-10s}
       # 묶음 하나의 최대 레코드 수 (#292). 측정에서 50 · 100 · 250 · 500 으로 바꿔 가며 잰다 (docs/seungjo/lag-bench/sweep.sh)
       MONIMO_INGESTER_MAX_POLL_RECORDS: ${INGESTER_MAX_POLL_RECORDS:-500}
+      # 리스너 하나의 컨슈머 수 (#306). 파티션 수를 넘기면 남는 것은 논다. 측정에서만 바꾼다 (docs/seungjo/lag-bench/partition.sh)
+      MONIMO_INGESTER_CONCURRENCY: ${INGESTER_CONCURRENCY:-1}
       # 에이전트 이름표(service.instance.id, #30). 트레이스는 이미지 ENV 가 끈다 (#213)
       OTEL_RESOURCE_ATTRIBUTES: "service.instance.id=monimo-ingester-local-1,deployment.environment.name=local"
       # 에이전트가 붙어 DEBUG · TRACE 가 CH 로 가므로 컨테이너에서는 INFO 로 (#213 실측 : 다섯 모듈 1분 3,900건, 전부 DEBUG · TRACE).
