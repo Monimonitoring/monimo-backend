@@ -82,10 +82,11 @@ class ThreadDumpService(
         return row
     }
 
-    // 200 을 준 한 대의 본문. 전부 "내 에이전트 아님" 이면 폴링이 옮겨 가는 빈틈일 수 있어 한 번 더 묻는다 (합의안 1)
+    // 200 을 준 한 대의 본문. 전부 "내 에이전트 아님" 이면 폴링이 옮겨 가는 빈틈일 수 있어 한 번 더 묻는다 (합의안 1).
+    // 응답이 없는 Collector(Failed)에는 다시 묻지 않는다 — 한도만큼 한 번 더 기다리게 될 뿐이다
     private fun dumped(service: String, instance: String, timeout: Duration): String {
         var outcomes = collectors.threadDump(service, instance, timeout)
-        if (outcomes.none { it is DumpOutcome.Dumped || it is DumpOutcome.Timeout }) {
+        if (outcomes.all { it is DumpOutcome.NotReachable }) {
             outcomes = collectors.threadDump(service, instance, timeout)
         }
         outcomes.firstOrNull { it is DumpOutcome.Dumped }?.let { return (it as DumpOutcome.Dumped).body }
