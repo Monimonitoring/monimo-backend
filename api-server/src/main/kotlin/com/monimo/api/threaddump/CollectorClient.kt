@@ -18,13 +18,19 @@ import java.util.concurrent.Executors
 data class CollectorClientProperties(
     val urls: List<String> = listOf("http://localhost:8081"),
     val connectTimeout: Duration = Duration.ofSeconds(2),
-    // Collector 가 timeout_ms 를 스스로 지키고 늦으면 504 를 주므로, 여기는 그보다 조금만 길면 된다
+    // Collector 가 묶음 길이 + timeout_ms 를 스스로 지키고 늦으면 504 를 주므로, 여기는 그보다 조금만 길면 된다
     val responseMargin: Duration = Duration.ofSeconds(2),
 )
 
+// 묶음 한 번의 모양. timeout 은 마지막 장 뒤 결과가 오기까지의 여유
+data class DumpPlan(val count: Int, val interval: Duration, val timeout: Duration) {
+    // Collector 가 결과를 기다리는 시간 = 묶음 길이 + 여유
+    val wait: Duration get() = interval.multipliedBy((count - 1).toLong()).plus(timeout)
+}
+
 // Collector 한 대의 답. 팬아웃은 Collector 수만큼 이 값을 받는다
 sealed interface DumpOutcome {
-    // 200. 본문은 Extension 결과 JSON 그대로 (service · instance · taken_at · elapsed_ms · thread_count · format · dump)
+    // 200. 본문은 Extension 결과 JSON 그대로 (service · instance · format · dumps[] , 묶음 이전 Extension 은 taken_at · thread_count · dump 가 맨 위)
     data class Dumped(val body: String) : DumpOutcome
     // 503 AGENT_NOT_REACHABLE : 이 Collector 는 그 에이전트의 폴링을 쥐고 있지 않다
     data object NotReachable : DumpOutcome
@@ -35,7 +41,7 @@ sealed interface DumpOutcome {
 }
 
 fun interface CollectorClient {
-    fun threadDump(service: String, instance: String, timeout: Duration): List<DumpOutcome>
+    fun threadDump(service: String, instance: String, plan: DumpPlan): List<DumpOutcome>
 }
 
 // Collector 내부 문 POST /internal/thread-dump 를 전부에 동시에 보낸다 (#122 계약). 판단은 하지 않고 답만 모아 준다
@@ -52,15 +58,16 @@ class HttpCollectorClient(
     // 순차로 보내면 Collector N대 × timeout 이 된다. Java 17 이라 가상 스레드는 못 쓴다
     private val executor = Executors.newCachedThreadPool { r -> Thread(r, "collector-fanout").apply { isDaemon = true } }
 
-    override fun threadDump(service: String, instance: String, timeout: Duration): List<DumpOutcome> {
-        val body = """{"service":${quote(service)},"instance":${quote(instance)},"timeout_ms":${timeout.toMillis()}}"""
-        val futures = props.urls.map { url -> CompletableFuture.supplyAsync({ send(url, body, timeout) }, executor) }
+    override fun threadDump(service: String, instance: String, plan: DumpPlan): List<DumpOutcome> {
+        val body = """{"service":${quote(service)},"instance":${quote(instance)},"timeout_ms":${plan.timeout.toMillis()},""" +
+            """"count":${plan.count},"interval_ms":${plan.interval.toMillis()}}"""
+        val futures = props.urls.map { url -> CompletableFuture.supplyAsync({ send(url, body, plan.wait) }, executor) }
         return futures.map { it.join() }
     }
 
-    private fun send(url: String, body: String, timeout: Duration): DumpOutcome {
+    private fun send(url: String, body: String, wait: Duration): DumpOutcome {
         val request = HttpRequest.newBuilder(URI.create("${url.trimEnd('/')}$PATH"))
-            .timeout(timeout.plus(props.responseMargin))
+            .timeout(wait.plus(props.responseMargin))
             .header("Content-Type", "application/json")
             .header("X-Internal-Token", internalToken)
             .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -86,7 +93,7 @@ class HttpCollectorClient(
 }
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(CollectorClientProperties::class)
+@EnableConfigurationProperties(CollectorClientProperties::class, ThreadDumpProperties::class)
 class CollectorClientConfig {
     @Bean
     fun collectorClient(props: CollectorClientProperties, token: InternalTokenProperties): CollectorClient =
