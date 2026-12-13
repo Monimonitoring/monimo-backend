@@ -36,9 +36,11 @@ class FakeGcTime : GcTimeClient {
 class FakeThreadDump : ThreadDumpClient {
     @Volatile var fail = false
     val calls = mutableListOf<UUID>()
+    val causes = mutableListOf<DumpCause>()
 
-    override fun requestAuto(agentUuid: UUID): AutoDumpResult {
+    override fun requestAuto(agentUuid: UUID, cause: DumpCause): AutoDumpResult {
         calls += agentUuid
+        causes += cause
         if (fail) throw ThreadDumpRequestException("주입한 장애: thread-dumps 503")
         return AutoDumpResult(skipped = false, dumpUuid = UUID.randomUUID().toString())
     }

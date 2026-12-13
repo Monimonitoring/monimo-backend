@@ -32,18 +32,21 @@ class HttpThreadDumpClientTest : BehaviorSpec({
         "http://127.0.0.1:${server.address.port}", EvaluationProperties.ThreadDump(), "secret-token", jacksonObjectMapper(),
     )
     val agentUuid = UUID.fromString("4a1c2d3e-0000-4000-8000-000000000001")
+    val cause = DumpCause(UUID.fromString("7e000000-0000-4000-8000-000000000001"), "CPU")
 
     Given("자동 스레드 덤프 요청") {
         When("새로 떴으면") {
             status = 200
             response = """{"data":{"skipped":false,"agent_key":"shop-order-local-1","service_name":"shop-order",""" +
                 """"dump_uuid":"9b8e0000-0000-4000-8000-000000000002","thread_count":41,"last_dump_at":null}}"""
-            val result = client.requestAuto(agentUuid)
+            val result = client.requestAuto(agentUuid, cause)
 
-            Then("내부 토큰과 snake_case 본문(agent_uuid · requested_by=detector)을 싣는다") {
+            Then("내부 토큰과 snake_case 본문(agent_uuid · requested_by=detector · 덤프를 부른 경보)을 싣는다") {
                 lastToken shouldBe "secret-token"
                 lastBody!! shouldContain "\"agent_uuid\":\"$agentUuid\""
                 lastBody!! shouldContain "\"requested_by\":\"detector\""
+                lastBody!! shouldContain "\"alert_event_uuid\":\"${cause.alertEventUuid}\""
+                lastBody!! shouldContain "\"alert_kind\":\"CPU\""
             }
 
             Then("덤프 식별자를 돌려준다") {
@@ -57,7 +60,7 @@ class HttpThreadDumpClientTest : BehaviorSpec({
                 """"dump_uuid":null,"thread_count":null,"last_dump_at":"2026-10-16T10:01:00Z"}}"""
 
             Then("실패가 아니라 skipped 로 돌려준다") {
-                client.requestAuto(agentUuid) shouldBe AutoDumpResult(skipped = true, dumpUuid = null)
+                client.requestAuto(agentUuid, cause) shouldBe AutoDumpResult(skipped = true, dumpUuid = null)
             }
         }
 
@@ -66,7 +69,7 @@ class HttpThreadDumpClientTest : BehaviorSpec({
             response = """{"error":{"code":"AGENT_NOT_REACHABLE"}}"""
 
             Then("예외를 던진다 — 삼키는 것은 부르는 쪽(GcTimeRunner) 몫이다") {
-                shouldThrow<ThreadDumpRequestException> { client.requestAuto(agentUuid) }
+                shouldThrow<ThreadDumpRequestException> { client.requestAuto(agentUuid, cause) }
             }
         }
     }

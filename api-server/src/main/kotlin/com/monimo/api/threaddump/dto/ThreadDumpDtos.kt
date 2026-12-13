@@ -33,6 +33,9 @@ data class ThreadDumpResponse(
     val threadCount: Int,
     val dump: String,
     val dumps: List<ThreadDumpItem>,
+    // 자동 덤프를 부른 경보 사건과 그 지표(CPU · HEAP · GC_TIME). 경보 내용은 화면이 사건 번호로 경보 API 에서 읽는다. 수동 덤프는 null
+    val alertEventUuid: UUID?,
+    val alertKind: String?,
 )
 
 // 16번 목록 한 줄 = 묶음 하나. 본문(dump)은 뺀다 — 한 장이 수십 KB 다. dumpUuid · threadCount 는 첫 장 값
@@ -47,12 +50,16 @@ data class ThreadDumpSummary(
     val intervalMs: Long,
     val dumpCount: Int,
     val threadCount: Int,
+    val alertEventUuid: UUID?,
+    val alertKind: String?,
 )
 
-// Detector 가 경보 때 부르는 자동 덤프 요청 (#164). requestedBy 는 없으면 "detector"
+// Detector 가 경보 때 부르는 자동 덤프 요청 (#164). requestedBy 는 없으면 "detector". alertEventUuid · alertKind 는 덤프를 부른 경보
 data class AutoThreadDumpRequest(
     val agentUuid: UUID,
     val requestedBy: String? = null,
+    val alertEventUuid: UUID? = null,
+    val alertKind: String? = null,
 )
 
 // 자동 덤프 응답. skipped 면 batchUuid · dumpUuid · threadCount · dumpCount 는 null 이고

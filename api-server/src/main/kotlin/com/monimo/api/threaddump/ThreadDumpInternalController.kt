@@ -18,5 +18,5 @@ class ThreadDumpInternalController(
 
     @PostMapping
     fun autoRequest(@RequestBody body: AutoThreadDumpRequest): ApiResponse<AutoThreadDumpResponse> =
-        ApiResponse.of(threadDumpService.autoRequest(body.agentUuid, body.requestedBy))
+        ApiResponse.of(threadDumpService.autoRequest(body.agentUuid, body.requestedBy, body.alertEventUuid, body.alertKind))
 }

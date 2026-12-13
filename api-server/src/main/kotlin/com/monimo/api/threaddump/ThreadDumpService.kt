@@ -59,14 +59,14 @@ class ThreadDumpService(
     // Detector 가 경보 때 부르는 자동 덤프 (#164). 경보 종류와 상관없이 기본 묶음 하나.
     // 파드당 쿨다운 안에 한 번만 — CH 의 최근 덤프가 인스턴스가 여럿이거나 재시작된 뒤를 막는다.
     // 사람이 뜬 덤프는 세지 않는다 — 그 뒤에 일이 났을 수 있어 경보 순간의 모습이 따로 필요하다
-    fun autoRequest(agentUuid: UUID, requestedBy: String?): AutoThreadDumpResponse {
+    fun autoRequest(agentUuid: UUID, requestedBy: String?, alertEventUuid: UUID?, alertKind: String?): AutoThreadDumpResponse {
         val agent = findAgent(agentUuid)
         if (!inFlight.add(agent.agentKey)) return skipped(agent, lastDumpAtMs = null)
         try {
             val by = requestedBy?.takeIf { it.isNotBlank() } ?: AUTO_REQUESTED_BY
             val since = Instant.now().minus(AUTO_COOLDOWN).toEpochMilli()
             dumps.findLatestRequestedAtMs(agent.agentKey, by, since)?.let { return skipped(agent, it) }
-            val rows = dump(agent, by, plan(DEFAULT_COUNT, DEFAULT_INTERVAL_MS))
+            val rows = dump(agent, by, plan(DEFAULT_COUNT, DEFAULT_INTERVAL_MS), alertEventUuid, alertKind?.takeIf { it.isNotBlank() })
             val first = rows.first()
             return AutoThreadDumpResponse(
                 skipped = false, agentKey = first.agentKey, serviceName = first.serviceName,
@@ -97,7 +97,7 @@ class ThreadDumpService(
     }
 
     // 장마다 한 줄. 한 묶음은 requested_at · batch_uuid 가 같다
-    private fun dump(agent: AgentRow, requestedBy: String, plan: DumpPlan): List<ThreadDumpRow> {
+    private fun dump(agent: AgentRow, requestedBy: String, plan: DumpPlan, alertEventUuid: UUID? = null, alertKind: String? = null): List<ThreadDumpRow> {
         val requestedAtMs = Instant.now().toEpochMilli()
         val result = parse(dumped(agent.serviceName, agent.agentKey, plan), plan)
         val batchUuid = UUID.randomUUID()
@@ -107,7 +107,7 @@ class ThreadDumpService(
                 agentKey = agent.agentKey, serviceName = agent.serviceName, requestedBy = requestedBy,
                 requestedAtMs = requestedAtMs, takenAtMs = it.takenAtMs,
                 requestedCount = result.requestedCount, intervalMs = result.intervalMs,
-                threadCount = it.threadCount, dump = it.dump,
+                threadCount = it.threadCount, dump = it.dump, alertEventUuid = alertEventUuid, alertKind = alertKind,
             )
         }
         dumps.insert(rows)
@@ -185,12 +185,13 @@ class ThreadDumpService(
             requestedCount = first.requestedCount, intervalMs = first.intervalMs, dumpCount = rows.size,
             dumpUuid = first.dumpUuid, threadCount = first.threadCount, dump = first.dump.orEmpty(),
             dumps = rows.map { ThreadDumpItem(it.dumpUuid, it.seq, NanoTime.formatMillis(it.takenAtMs), it.threadCount, it.dump.orEmpty()) },
+            alertEventUuid = first.alertEventUuid, alertKind = first.alertKind,
         )
     }
 
     private fun summary(row: ThreadDumpBatchRow) = ThreadDumpSummary(
         row.batchUuid, row.firstDumpUuid, row.agentKey, row.serviceName, row.requestedBy, NanoTime.formatMillis(row.requestedAtMs),
-        row.requestedCount, row.intervalMs, row.dumpCount, row.firstThreadCount,
+        row.requestedCount, row.intervalMs, row.dumpCount, row.firstThreadCount, row.alertEventUuid, row.alertKind,
     )
 
     private companion object {
