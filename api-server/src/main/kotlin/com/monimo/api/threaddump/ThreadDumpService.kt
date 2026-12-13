@@ -13,6 +13,8 @@ import com.monimo.api.threaddump.dto.AutoThreadDumpResponse
 import com.monimo.api.threaddump.dto.ThreadDumpCursor
 import com.monimo.api.threaddump.dto.ThreadDumpResponse
 import com.monimo.api.threaddump.dto.ThreadDumpSummary
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Duration
 import java.time.Instant
@@ -41,14 +43,15 @@ class ThreadDumpService(
     }
 
     // Detector 가 경보 때 부르는 자동 덤프 (#164). 파드당 쿨다운 안에 한 번만 — 메모리 집합이 같은 인스턴스의 동시 호출을,
-    // CH 의 최근 덤프가 인스턴스가 여럿이거나 재시작된 뒤를 막는다. 사람이 방금 뜬 덤프도 센다 (덤프가 쌓이는 것을 막는 게 목적)
+    // CH 의 최근 덤프가 인스턴스가 여럿이거나 재시작된 뒤를 막는다. 사람이 뜬 덤프는 세지 않는다 — 그 뒤에 일이 났을 수 있어 경보 순간의 모습이 따로 필요하다
     fun autoRequest(agentUuid: UUID, requestedBy: String?): AutoThreadDumpResponse {
         val agent = findAgent(agentUuid)
         if (!inFlight.add(agent.agentKey)) return skipped(agent, lastDumpAtMs = null)
         try {
+            val by = requestedBy?.takeIf { it.isNotBlank() } ?: AUTO_REQUESTED_BY
             val since = Instant.now().minus(AUTO_COOLDOWN).toEpochMilli()
-            dumps.findLatestRequestedAtMs(agent.agentKey, since)?.let { return skipped(agent, it) }
-            val row = dump(agent, requestedBy?.takeIf { it.isNotBlank() } ?: AUTO_REQUESTED_BY, Duration.ofMillis(DEFAULT_TIMEOUT_MS))
+            dumps.findLatestRequestedAtMs(agent.agentKey, by, since)?.let { return skipped(agent, it) }
+            val row = dump(agent, by, Duration.ofMillis(DEFAULT_TIMEOUT_MS))
             return AutoThreadDumpResponse(
                 skipped = false, agentKey = row.agentKey, serviceName = row.serviceName,
                 dumpUuid = row.dumpUuid, threadCount = row.threadCount, lastDumpAt = NanoTime.formatMillis(row.requestedAtMs),
@@ -67,25 +70,37 @@ class ThreadDumpService(
         agents.findOne(agentUuid) ?: throw ApiException(ErrorCode.NOT_FOUND, "파드를 찾을 수 없습니다.")
 
     private fun dump(agent: AgentRow, requestedBy: String, timeout: Duration): ThreadDumpRow {
-        val body = dumped(agent.serviceName, agent.agentKey, timeout)
-        val result = objectMapper.readTree(body)
+        val (threadCount, text) = parse(dumped(agent.serviceName, agent.agentKey, timeout))
         val row = ThreadDumpRow(
             dumpUuid = UUID.randomUUID(),
             agentKey = agent.agentKey,
             serviceName = agent.serviceName,
             requestedBy = requestedBy,
             requestedAtMs = Instant.now().truncatedTo(ChronoUnit.MILLIS).toEpochMilli(),
-            threadCount = result.path("thread_count").asInt(),
-            dump = result.path("dump").asText(),
+            threadCount = threadCount,
+            dump = text,
         )
         dumps.insert(row)
         return row
     }
 
-    // 200 을 준 한 대의 본문. 전부 "내 에이전트 아님" 이면 폴링이 옮겨 가는 빈틈일 수 있어 한 번 더 묻는다 (합의안 1)
+    // Extension 결과의 스레드 수 · 본문. 없거나 JSON 이 아니면 저장하지 않는다 — 빈 줄이 남으면 자동 덤프 쿨다운이 5분 동안 진짜 덤프를 막는다
+    private fun parse(body: String): Pair<Int, String> {
+        val node = runCatching { objectMapper.readTree(body) }.getOrNull()
+        val threadCount = node?.get("thread_count")?.takeIf { it.canConvertToInt() }?.asInt() ?: 0
+        val dump = node?.get("dump")?.takeIf { it.isTextual }?.asText().orEmpty()
+        if (threadCount <= 0 || dump.isBlank()) {
+            log.warn("읽을 수 없는 덤프 결과 : {}", body.take(200))
+            throw ApiException(ErrorCode.THREAD_DUMP_INVALID)
+        }
+        return threadCount to dump
+    }
+
+    // 200 을 준 한 대의 본문. 전부 "내 에이전트 아님" 이면 폴링이 옮겨 가는 빈틈일 수 있어 한 번 더 묻는다 (합의안 1).
+    // 응답이 없는 Collector(Failed)에는 다시 묻지 않는다 — 한도만큼 한 번 더 기다리게 될 뿐이다
     private fun dumped(service: String, instance: String, timeout: Duration): String {
         var outcomes = collectors.threadDump(service, instance, timeout)
-        if (outcomes.none { it is DumpOutcome.Dumped || it is DumpOutcome.Timeout }) {
+        if (outcomes.all { it is DumpOutcome.NotReachable }) {
             outcomes = collectors.threadDump(service, instance, timeout)
         }
         outcomes.firstOrNull { it is DumpOutcome.Dumped }?.let { return (it as DumpOutcome.Dumped).body }
@@ -119,6 +134,7 @@ class ThreadDumpService(
     )
 
     private companion object {
+        val log: Logger = LoggerFactory.getLogger(ThreadDumpService::class.java)
         const val DEFAULT_TIMEOUT_MS = 5_000L
         const val MIN_TIMEOUT_MS = 1_000L
         // Collector max-dump-timeout(30초)과 같다. 더 길게 보내도 Collector 가 30초에서 자른다

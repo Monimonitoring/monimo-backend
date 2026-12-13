@@ -26,4 +26,5 @@ enum class ErrorCode(
     TIME_RANGE_TOO_WIDE(HttpStatus.UNPROCESSABLE_ENTITY, "시간 범위가 상한을 넘었습니다."),
     AGENT_NOT_REACHABLE(HttpStatus.SERVICE_UNAVAILABLE, "파드에 연결된 Collector 가 없습니다."),
     THREAD_DUMP_TIMEOUT(HttpStatus.SERVICE_UNAVAILABLE, "스레드 덤프 응답 시간이 초과됐습니다."),
+    THREAD_DUMP_INVALID(HttpStatus.BAD_GATEWAY, "스레드 덤프 결과를 읽지 못했습니다."),
 }
