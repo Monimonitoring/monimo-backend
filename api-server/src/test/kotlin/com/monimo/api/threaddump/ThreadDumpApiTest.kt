@@ -214,6 +214,32 @@ class ThreadDumpApiTest(
             }
         }
 
+        When("Collector 가 503 이 아닌 오류로 답하면") {
+            fakes.reset()
+            fakes.a.status = 500
+            fakes.b.status = 500
+            val response = request(admin)
+
+            Then("다시 묻지 않고 503 AGENT_NOT_REACHABLE") {
+                response.statusCode.value() shouldBe 503
+                fakes.receivedCount shouldBe 2
+            }
+        }
+
+        When("200 인데 결과에 dump 가 없으면") {
+            fakes.reset()
+            fakes.a.status = 200
+            fakes.a.body = """{"service":"td-order","instance":"td-order-pod-1"}"""
+            val before = dumps.findPage(null, "td-order-pod-1", null, null, 500).size
+            val response = request(admin)
+
+            Then("502 THREAD_DUMP_INVALID 이고 저장하지 않는다") {
+                response.statusCode.value() shouldBe 502
+                json(response)["error"]["code"].asText() shouldBe "THREAD_DUMP_INVALID"
+                dumps.findPage(null, "td-order-pod-1", null, null, 500).size shouldBe before
+            }
+        }
+
         When("없는 파드로 부르면") {
             fakes.reset()
             val response = request(admin, uuid = UUID.randomUUID())
@@ -317,12 +343,30 @@ class ThreadDumpApiTest(
             fakes.reset()
             fakes.b.status = 200
             fakes.b.body = extensionResult(5)
-            val data = json(autoRequest(uuid = oldPodUuid, requestedBy = "detector:cpu"))["data"]
+            val data = json(autoRequest(uuid = oldPodUuid))["data"]
 
             Then("다시 뜬다") {
                 data["skipped"].asBoolean() shouldBe false
                 data["thread_count"].asInt() shouldBe 5
                 fakes.receivedCount shouldBe 2
+            }
+        }
+
+        When("1분 전에 사람이 뜬 덤프만 있는 파드로 부르면") {
+            val manualPodUuid = UUID.randomUUID()
+            jdbc.update(
+                "INSERT INTO agents (agent_uuid, application_id, agent_key, hostname, status) VALUES (?, ?, ?, ?, 'UP')",
+                manualPodUuid, order.id, "td-order-pod-4", "td-order-pod-4",
+            )
+            dumps.insert(ThreadDumpRow(UUID.randomUUID(), "td-order-pod-4", "td-order", "td-admin@app.io", Instant.now().minusSeconds(60).toEpochMilli(), 1, "manual"))
+            fakes.reset()
+            fakes.a.status = 200
+            fakes.a.body = extensionResult(8)
+            val data = json(autoRequest(uuid = manualPodUuid))["data"]
+
+            Then("쿨다운에 세지 않고 새로 뜬다") {
+                data["skipped"].asBoolean() shouldBe false
+                data["thread_count"].asInt() shouldBe 8
             }
         }
 
