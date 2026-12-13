@@ -1,6 +1,6 @@
 # 컨슈머 랙 장애 주입 (ADR `#75`)
 
-> 다른 측정 : 신호별 랙이 언제 생기나 [`ramp.md`](ramp.md) · 토픽마다 파티션 몇 개 [`partition.md`](partition.md) (`#310`, ADR `#81`)
+> 다른 측정 : 신호별 랙이 언제 생기나 [`ramp.md`](ramp.md) · 토픽마다 파티션 몇 개 [`partition.md`](partition.md) (`#310`, ADR `#81`) · 묶음 크기와 Ingester 한 대의 한계 [`batch.md`](batch.md) (`#312`, ADR `#82`)
 
 - 무엇인가
   - 일정한 부하를 넣는 동안 장애를 하나 넣고, **랙이 언제 생기고 · 얼마나 커지고 · 되살린 뒤 언제 따라잡는지** 잰다

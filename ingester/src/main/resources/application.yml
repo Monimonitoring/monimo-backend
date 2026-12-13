@@ -21,8 +21,19 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
       # 묶음 하나의 최대 레코드 수 (#292). poll 은 쌓인 만큼만 돌려주므로 한가하면 이보다 작게 나간다.
-      # 500 은 Kafka 기본값이다. 값을 바꿔 가며 잰 결과는 docs/seungjo/lag-bench 에 적는다
-      max-poll-records: ${MONIMO_INGESTER_MAX_POLL_RECORDS:500}
+      # 5000 은 측정으로 정했다 (#312, ADR #82). Kafka 기본값 500 이면 인스턴스 10000 에서 logs 랙이 73 ~ 85초였다.
+      # 잰 결과는 docs/seungjo/lag-bench/batch.md
+      max-poll-records: ${MONIMO_INGESTER_MAX_POLL_RECORDS:5000}
+      # 묶음을 키우는 손잡이 (#312). poll 은 쌓인 만큼만 돌려줘서 한가하면 묶음이 작다 :
+      # fetch-min-size 만큼 쌓이거나 fetch-max-wait 가 지나야 돌려주게 해 묶음을 키운다.
+      # 대가로 데이터가 최대 fetch-max-wait 만큼 늦게 들어간다 (metrics 처럼 적은 토픽은 거의 매번 500ms 를 다 기다린다).
+      # 1s 도 버틴 한계는 같았고 insert · 머지가 적었지만 metrics 지연이 약 1.2초라 500ms 를 골랐다
+      fetch-min-size: ${MONIMO_INGESTER_FETCH_MIN_BYTES:4MB}
+      fetch-max-wait: ${MONIMO_INGESTER_FETCH_MAX_WAIT:500ms}
+      properties:
+        # 파티션 하나에서 한 번에 받는 최대 바이트. 로그 레코드가 약 2KB 라 Kafka 기본 1MiB 면 한 번에 약 450개가 상한이라
+        # max-poll-records 5000 을 채우지 못한다. 16MiB 면 약 7,000개
+        max.partition.fetch.bytes: ${MONIMO_INGESTER_MAX_PARTITION_FETCH_BYTES:16777216}
     # poll 한 번에 받은 레코드를 통째로 리스너에 넘기고(type: batch), 커밋은 리스너가 직접 한다(ack-mode: MANUAL) (#292).
     #
     # #187 에서는 레코드마다 커밋했다(RECORD). 죽었을 때 다시 들어가는 양을 1 레코드로 줄이려는 것이었고,
@@ -48,8 +59,9 @@ server:
 # 환경변수로 덮어쓴다 : MONIMO_INGESTER_RETRY_MAX_INTERVAL=1m 같은 식
 monimo:
   ingester:
-    # 한 토픽을 동시에 읽는 컨슈머 수 (#306). 파티션 수보다 크면 남는 컨슈머가 논다. 지금은 파티션 1개라 1
-    concurrency: ${MONIMO_INGESTER_CONCURRENCY:1}
+    # 한 토픽을 동시에 읽는 컨슈머 수 (#306). 세 토픽에 같은 값을 쓴다. 파티션 수보다 크면 남는 컨슈머가 논다.
+    # 3 = 가장 많은 토픽(raw.logs)의 파티션 수 (#312, ADR #82). Ingester 를 여러 대 띄우면 「파티션 수 ÷ 대수」 로 줄인다
+    concurrency: ${MONIMO_INGESTER_CONCURRENCY:3}
     retry:
       initial-interval: 2s
       multiplier: 2.0

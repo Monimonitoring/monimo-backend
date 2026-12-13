@@ -1,0 +1,6 @@
+10000	server_map_1m	65	0.2
+10000	url_stats_1m	65	1.9
+10000	service_health_1m	65	0.5
+10000	transactions	66	15.1
+10000	heatmap_1m	65	0.2
+10000	spans	66	8.7

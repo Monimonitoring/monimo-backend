@@ -70,7 +70,7 @@ services:
         done
         $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.traces  --partitions 1 --replication-factor 1 --config retention.ms=604800000
         $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.metrics --partitions 1 --replication-factor 1 --config retention.ms=604800000
-        $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.logs    --partitions 1 --replication-factor 1 --config retention.ms=604800000
+        $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.logs    --partitions 3 --replication-factor 1 --config retention.ms=604800000
         # raw.dlq 는 **맨 마지막에** 만든다 : kafka 헬스체크가 이 토픽이 목록에 보이는 것으로 "토픽 준비 끝" 을 판단한다
         $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.dlq     --partitions 1 --replication-factor 1 --config retention.ms=2592000000
         $$T --bootstrap-server kafka:29092 --list
@@ -291,6 +291,10 @@ services:
       dockerfile: Dockerfile
       target: ingester
     image: monimo/ingester:dev
+    # CPU · 메모리 한도 (#312). 기본 0 = 한도 없음. 측정에서만 EKS 노드에 맞춰 건다 (docs/seungjo/lag-bench/sweep.sh)
+    cpus: ${INGESTER_CPUS:-0}
+    mem_limit: ${INGESTER_MEM_LIMIT:-0}
+    memswap_limit: ${INGESTER_MEMSWAP_LIMIT:-0} # mem_limit 과 같게 주면 스왑 없이 넘는 순간 죽는다 (쿠버네티스와 같게)
     ports:
       - "${INGESTER_HTTP_PORT:-8082}:8082"
       # 관리 포트 (#135 · #148, 업무 포트 + 10000). /actuator/** 가 전부 여기 있다. 점검 스크립트가 내 컴퓨터에서 /actuator/metrics 를 읽으므로 호스트에 연다
@@ -310,10 +314,15 @@ services:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-monimo}
       # 컨슈머 랙을 재는 주기 (ADR #75). 실험할 때만 2s 처럼 줄인다 (docs/seungjo/lag-bench/plan.md)
       MONIMO_INGESTER_LAG_INTERVAL: ${INGESTER_LAG_INTERVAL:-10s}
-      # 묶음 하나의 최대 레코드 수 (#292). 측정에서 50 · 100 · 250 · 500 으로 바꿔 가며 잰다 (docs/seungjo/lag-bench/sweep.sh)
-      MONIMO_INGESTER_MAX_POLL_RECORDS: ${INGESTER_MAX_POLL_RECORDS:-500}
-      # 리스너 하나의 컨슈머 수 (#306). 파티션 수를 넘기면 남는 것은 논다. 측정에서만 바꾼다 (docs/seungjo/lag-bench/partition.sh)
-      MONIMO_INGESTER_CONCURRENCY: ${INGESTER_CONCURRENCY:-1}
+      # 묶음 크기 (#292 · #312, ADR #82). 기본값은 application.yml 과 같다. 측정에서만 바꾼다 (docs/seungjo/lag-bench/batch.md)
+      MONIMO_INGESTER_MAX_POLL_RECORDS: ${INGESTER_MAX_POLL_RECORDS:-5000}
+      MONIMO_INGESTER_FETCH_MIN_BYTES: ${INGESTER_FETCH_MIN_BYTES:-4MB}
+      MONIMO_INGESTER_FETCH_MAX_WAIT: ${INGESTER_FETCH_MAX_WAIT:-500ms}
+      MONIMO_INGESTER_MAX_PARTITION_FETCH_BYTES: ${INGESTER_MAX_PARTITION_FETCH_BYTES:-16777216}
+      # 리스너 하나의 컨슈머 수 (#306). 3 = raw.logs 파티션 수 (#312). 파티션 수를 넘기면 남는 것은 논다
+      MONIMO_INGESTER_CONCURRENCY: ${INGESTER_CONCURRENCY:-3}
+      # JVM 옵션 (#312). 한도를 걸 때 힙을 컨테이너 메모리의 비율로 잡는다 (예 : -XX:MaxRAMPercentage=75)
+      JAVA_TOOL_OPTIONS: ${INGESTER_JAVA_TOOL_OPTIONS:-}
       # 에이전트 이름표(service.instance.id, #30). 트레이스는 이미지 ENV 가 끈다 (#213)
       OTEL_RESOURCE_ATTRIBUTES: "service.instance.id=monimo-ingester-local-1,deployment.environment.name=local"
       # 에이전트가 붙어 DEBUG · TRACE 가 CH 로 가므로 컨테이너에서는 INFO 로 (#213 실측 : 다섯 모듈 1분 3,900건, 전부 DEBUG · TRACE).
