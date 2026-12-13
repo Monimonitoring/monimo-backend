@@ -91,10 +91,10 @@ class GcTimeRunner(
                     }
                     if (outcome is Outcome.Applied) {
                         applied++
-                        when (outcome.transition) {
+                        when (val transition = outcome.transition) {
                             is Transition.Fired -> {
                                 fired++
-                                if (dump(pod)) dumped++ else dumpsDropped++
+                                if (dump(pod, DumpCause(transition.eventUuid, GC_TIME))) dumped++ else dumpsDropped++
                             }
                             is Transition.Resolved -> resolved++
                             null -> Unit
@@ -107,9 +107,9 @@ class GcTimeRunner(
     }
 
     // 사건 · 발송 의도는 이미 커밋됐다. 덤프는 맡기기만 하므로 여기서 기다리지 않는다
-    private fun dump(pod: Pod): Boolean {
+    private fun dump(pod: Pod, cause: DumpCause): Boolean {
         if (!props.threadDump.enabled) return true
-        return dumps.launch(GC_TIME, pod.uuid, pod.agentKey)
+        return dumps.launch(pod.uuid, pod.agentKey, cause)
     }
 
     // 규칙을 건 서비스의 파드. 응답에만 있고 표에 아직 없는 파드(방금 뜸)는 다음 주기에 등록된 뒤 판정한다 —

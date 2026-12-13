@@ -114,9 +114,10 @@ class CpuHeapRunnerTest(
                 events(heapRule, "ch-b", "FIRING") shouldBe 1
             }
 
-            Then("발화한 파드마다 스레드 덤프를 한 번 부른다") {
+            Then("발화한 파드마다 스레드 덤프를 한 번 부르고, 덤프를 부른 경보의 지표를 싣는다") {
                 dumps.calls.size shouldBe 2
                 dumps.calls shouldContain podA
+                dumps.causes.map { it.metricKind }.toSet() shouldBe setOf("CPU", "HEAP")
                 summaries.last().dumps shouldBe 2
             }
 

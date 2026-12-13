@@ -17,18 +17,19 @@ class AutoDumpLauncher(
 ) : AutoCloseable {
 
     // 맡겼으면 true. 대기열이 차서 못 맡기면 false — 덤프만 빠지고 경보는 그대로 나간다.
-    // kind 는 로그 머리(GC_TIME 등). 실험 수집(gc_collect.sh)이 이 글자로 Detector 로그를 거른다
-    fun launch(kind: String, agentUuid: UUID, agentKey: String): Boolean = try {
-        executor.execute { call(kind, agentUuid, agentKey) }
+    // 로그 머리는 cause.metricKind(GC_TIME 등). 실험 수집(gc_collect.sh)이 이 글자로 Detector 로그를 거른다
+    fun launch(agentUuid: UUID, agentKey: String, cause: DumpCause): Boolean = try {
+        executor.execute { call(agentUuid, agentKey, cause) }
         true
     } catch (e: RejectedExecutionException) {
-        log.warn("{} 발화 → 스레드 덤프 대기열이 차서 건너뜀 agent={}", kind, agentKey)
+        log.warn("{} 발화 → 스레드 덤프 대기열이 차서 건너뜀 agent={}", cause.metricKind, agentKey)
         false
     }
 
-    private fun call(kind: String, agentUuid: UUID, agentKey: String) {
+    private fun call(agentUuid: UUID, agentKey: String, cause: DumpCause) {
+        val kind = cause.metricKind
         try {
-            val result = client.requestAuto(agentUuid)
+            val result = client.requestAuto(agentUuid, cause)
             log.info("{} 발화 → 스레드 덤프 agent={} skipped={} dump={}", kind, agentKey, result.skipped, result.dumpUuid)
         } catch (e: Exception) {
             log.warn("{} 발화 → 스레드 덤프 실패 agent={} : {}", kind, agentKey, e.message)
