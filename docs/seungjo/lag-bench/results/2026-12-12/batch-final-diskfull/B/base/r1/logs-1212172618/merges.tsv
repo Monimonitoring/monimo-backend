@@ -1,0 +1,7 @@
+10000	metrics_1m	12	0.6
+10000	server_map_1m	7	0.1
+10000	metrics_1h	12	0.7
+10000	service_health_1m	1	0.2
+10000	logs	512	94.8
+10000	metrics_raw	11	1.4
+10000	spans	3	0

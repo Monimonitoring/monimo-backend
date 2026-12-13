@@ -1,0 +1,7 @@
+step	instances	phase	seconds
+20000	20000	gc_sec	17.702
+20000	20000	load	180
+20000	20000	left_records_logs	6656.0
+20000	20000	left_records_traces	52005.0
+20000	20000	left_records_metrics	414.0
+20000	20000	reset	9

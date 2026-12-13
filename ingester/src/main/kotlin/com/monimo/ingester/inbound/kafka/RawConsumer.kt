@@ -283,7 +283,7 @@ class RawConsumer(
 
     private companion object {
         // 환경변수 MONIMO_INGESTER_CONCURRENCY 로 바꾼다. 세 토픽에 같은 값을 쓴다
-        const val CONCURRENCY = "\${monimo.ingester.concurrency:1}"
+        const val CONCURRENCY = "\${monimo.ingester.concurrency:3}"
 
         // 묶음 하나에서 들어가는 조각의 한도. 묶음의 최대 크기(max.poll.records)와 같다 = 끝까지 쪼갠다 (#300).
         // 이름표 기억(표마다 10,000개, #298)의 5% 다. 날짜가 걸친 조각은 ClickHouse 파티션 둘에 걸쳐 두 칸을 쓰는데 그래도 10% 다.

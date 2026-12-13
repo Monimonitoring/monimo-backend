@@ -1336,7 +1336,7 @@ G로 가는데 그러면 전파가 생겨서 이 문제 자체가 사라진다. 
 - **범위**: `common`(`RawSignal.fromTopic` · `topicOf`) · `collector`(`RawProducer`) · `ingester`(`RawConsumer` 신호 판정 · 리스너 `concurrency` · `DlqReprocessJob` · `DlqReprocessPlan.originalTopic` · `application.yml`) · 시험 다섯. deploy 레포는 바꿀 것 없다(키 설정이 없고 `concurrency` 기본값 1)
 - **되돌림**: ① 같은 서비스 메시지를 한 칸에 모아야 할 일이 생기면 키를 에이전트 이름으로 준다(기각 ② 의 쏠림을 재고) ② 스프링이 원래 토픽 헤더를 안 붙이게 되면 우리 헤더로 원래 토픽을 직접 적는다(`RawErrorHandlerConfig` 의 머리말 함수)
 
-## `#81` [확정] 파티션은 **`raw.logs` 6, `raw.traces` · `raw.metrics` 1**. Ingester `concurrency` 는 토픽의 파티션 수에 맞춘다 (`#310`, `#80` ⑤ 실행, 파티션 증설 4-2)
+## `#81` [바뀜 → `#82`] 파티션은 **`raw.logs` 6, `raw.traces` · `raw.metrics` 1**. Ingester `concurrency` 는 토픽의 파티션 수에 맞춘다 (`#310`, `#80` ⑤ 실행, 파티션 증설 4-2)
 
 2026-12-12 | 사용자 확정 | `#80` 으로 키를 없애 파티션을 늘리면 고르게 나뉘게 됐다. 몇 개로 늘릴지를 측정으로 정했다. 파티션 1 · 3 · 6 × 인스턴스 3,000 ~ 10,000 (logs 10,000건/초 · traces 1,710 · metrics 182), 로컬 compose 한 대, Collector 를 건너뛰고 떠 둔 레코드를 Kafka 에 직접 넣었다 (`docs/seungjo/lag-bench/partition.md`)
 - **채택**: ① `raw.logs` 파티션 6 : 잰 1 · 3 · 6 중 10,000 에서 기준(랙 p95 5초 이하 · 쌓이지 않음)을 지킨 것은 6 뿐이다 (p95 4.3초). 1 은 6,500 에서(22.5초), 3 은 6,500 에서(6.4초) 무너졌다 ② `raw.traces` · `raw.metrics` 1 그대로 : 10,000 에서도 p95 0.92초 · 0.32초. 늘리면 오히려 p50 이 0.2초 → 0.5초 대로 올랐다 ③ Ingester `concurrency` 는 리스너가 셋이라도 값이 하나라(`MONIMO_INGESTER_CONCURRENCY`) 가장 큰 파티션 수(6)에 맞춘다 : 파티션 1 토픽의 남는 컨슈머 5개는 할당 없이 논다
@@ -1346,3 +1346,13 @@ G로 가는데 그러면 전파가 생겨서 이 문제 자체가 사라진다. 
 - **측정 오류(적어 둔다)**: 첫 회차는 `OUT` 상대 경로로 부하가 안 들어가 전부 버렸다. 둘째 회차는 부하 도구(kafka-python)가 CPU 113 ~ 138% 를 써서 파티션 1 logs 5,000 을 3.7초로 보이게 했다. confluent-kafka 로 바꾼 뒤 0.36초였다
 - **범위**: 측정 도구(`partition.sh` · `loadgen/replay.py` · `ramp.sh` · `ramp_summary.py` · compose 의 `MONIMO_INGESTER_CONCURRENCY`)와 이 결정. **운영 반영(deploy 레포의 토픽 파티션 수 · `MONIMO_INGESTER_CONCURRENCY=6`)은 아직이다** (AGENTS §6)
 - **되돌림**: ① 5단계에서 묶음을 키운 뒤 다시 잰다. logs 가 더 적은 파티션으로 버티면 새 토픽으로 옮긴다 ② 운영 트래픽이 생기면 그 양으로 다시 정한다 ③ 6단계 EKS 에서 노트북 한계 없이 다시 잰다
+
+## `#82` [확정] 묶음을 **5000 · 4MB · 500ms** 로 키우고 파티션은 **`raw.logs` 3**, `concurrency` 3. Ingester 한 대(CPU 2 · 4g)로 인스턴스 7500 까지, 넘으면 Ingester 와 **traces 파티션을 같이** 늘린다 (`#312`, `#81` 되돌림 ① 발동, 파티션 증설 5단계)
+
+2026-12-13 | 사용자 확정 | `#81` 은 묶음 500 에서 logs 6 을 정하고 「묶음을 키운 뒤 다시 잰다」 를 되돌림 ① 에 적었다. 세 신호를 동시에 넣고 묶음 설정 · 파티션 수 · Ingester 대수를 바꿔 가며 쟀다. 처음에는 Ingester 에 한도가 없어 맥 자원을 다 썼고(힙 약 4.9GB · CPU 약 260%), EKS 노드(t4g.large) 크기에 맞춰 대당 CPU 2 · 메모리 4g 를 걸고 다시 쟀다 (`docs/seungjo/lag-bench/batch.md`)
+- **채택**: ① `max-poll-records` 5000 · `fetch.min.bytes` 4MB · `fetch.max.wait` 500ms · `max.partition.fetch.bytes` 16MiB (application.yml 기본값) ② `raw.logs` 3 · `raw.traces` 1 · `raw.metrics` 1 ③ `concurrency` 3 ④ 한 대 한계 7500 을 넘으면 Ingester 를 늘리고 traces 파티션도 대수만큼 늘린다
+- **근거**: base(500)는 파티션 1 · 10000 에서 logs 랙 p95 73 ~ 85초였고 5000 묶음은 한도 없이 12500 ~ 15000 을 버텼다. 한도를 건 뒤 logs 3 이 7500(3/3), logs 6 이 5000 이었다 : 한 대 안에서 파티션을 늘리면 스레드만 늘어 CPU 2개를 잘게 나눠 쓴다. traces 1 · 2 가 7500, 3 이 5000 이었고 7500 을 3회 모두 버틴 것은 1 뿐이다. 2대 · traces 1 은 7500 그대로(traces 는 한 대만 읽어 랙 p95 77초), 2대 · traces 2 는 10000 을 3회 모두 버텼다. 모든 단계에서 재시작(OOM) 0 · Kafka CPU 36 ~ 80%
+- **기각**: ① **`fetch.max.wait` 1s** : 사유 = 버틴 한계는 같고 insert · 머지가 적지만 metrics 지연이 약 1.2초(500ms 는 약 0.6초) ② **logs 6 그대로(`#81`)** : 사유 = 한도를 건 한 대에서 5000 으로 3 보다 나빴다 ③ **traces 2 · 3 을 한 대에서** : 사유 = 7500 을 3회 다 버티지 못했다. 2대가 될 때 늘린다 ④ **Ingester 만 늘리기** : 사유 = traces 파티션이 1개면 2대여도 7500 그대로였다 ⑤ **`MAX_PIECES` 를 5000 으로(끝까지 쪼개기)** : 사유 = 최악 insert 약 1만 번 · 10분 이상(500 일 때 999번 · 60.9초, `#300`)
+- **잃는 것(적어 둔다)**: ① 데이터가 최대 500ms 늦게 들어간다 ② 죽었을 때 다시 읽는 양이 묶음 하나 최대 5000 이다(중복은 이름표로 막는다) ③ `MAX_PIECES` 500 이 묶음보다 작아, 나쁜 줄이 흩어진 큰 묶음에서는 500 조각 뒤 거절된 조각이 통째로 `raw.dlq` 로 간다(멀쩡한 줄이 섞일 수 있다) ④ 맥 한 대에서 잰 것이라 2대 측정은 CH · Kafka 와 CPU 를 다퉜다 ⑤ `concurrency` 하나가 세 토픽에 같아 파티션 1 토픽의 컨슈머 2개는 논다
+- **범위**: application.yml · compose 기본값(compose `raw.logs` 3 포함) · 측정 도구. **운영 반영(deploy 의 kafka-init `raw.logs` 3 · Ingester 묶음 env · requests/limits)은 아직이다** (AGENTS §6)
+- **되돌림**: ① EKS 에서 노드를 나눠 2대 효과를 다시 잰다 ② 운영 트래픽이 생기면 그 양으로 다시 정한다 ③ 큰 묶음에서 멀쩡한 줄이 `raw.dlq` 로 간 일이 실제로 나오면 `MAX_PIECES` 를 다시 본다
