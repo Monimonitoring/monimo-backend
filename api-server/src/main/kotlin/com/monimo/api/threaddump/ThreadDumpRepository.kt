@@ -21,6 +21,9 @@ data class ThreadDumpRow(
     val intervalMs: Long,
     val threadCount: Int,
     val dump: String?,
+    // 자동 덤프를 부른 경보 사건 · 지표. 수동 덤프는 null
+    val alertEventUuid: UUID? = null,
+    val alertKind: String? = null,
 )
 
 // 목록 한 줄 = 묶음 하나. 첫 장의 dump_uuid · thread_count 를 같이 싣는다
@@ -35,6 +38,8 @@ data class ThreadDumpBatchRow(
     val intervalMs: Long,
     val dumpCount: Int,
     val firstThreadCount: Int,
+    val alertEventUuid: UUID?,
+    val alertKind: String?,
 )
 
 // thread_dumps 는 API server 가 쓰고 읽는 유일한 CH 표다 (ADR #36 · Q16). Ingester 를 거치지 않는다
@@ -48,9 +53,9 @@ class ThreadDumpRepository(
         jdbc.batchUpdate(
             """
             INSERT INTO thread_dumps (agent_id, service_name, dump_uuid, batch_uuid, seq, requested_by, requested_at, taken_at,
-                                      requested_count, interval_ms, thread_count, dump)
+                                      requested_count, interval_ms, thread_count, dump, alert_event_uuid, alert_kind)
             VALUES (:agentKey, :serviceName, :dumpUuid, :batchUuid, :seq, :requestedBy, fromUnixTimestamp64Milli(:requestedAtMs),
-                    fromUnixTimestamp64Milli(:takenAtMs), :requestedCount, :intervalMs, :threadCount, :dump)
+                    fromUnixTimestamp64Milli(:takenAtMs), :requestedCount, :intervalMs, :threadCount, :dump, :alertEventUuid, :alertKind)
             """.trimIndent(),
             rows.map { row ->
                 mapOf(
@@ -66,6 +71,8 @@ class ThreadDumpRepository(
                     "intervalMs" to row.intervalMs,
                     "threadCount" to row.threadCount,
                     "dump" to row.dump,
+                    "alertEventUuid" to (row.alertEventUuid?.toString() ?: ""),
+                    "alertKind" to (row.alertKind ?: ""),
                 )
             }.toTypedArray(),
         )
@@ -91,7 +98,9 @@ class ThreadDumpRepository(
                    any(requested_count) AS batch_requested_count,
                    any(interval_ms) AS batch_interval_ms,
                    uniqExact(seq) AS dump_count,
-                   argMin(thread_count, seq) AS first_thread_count
+                   argMin(thread_count, seq) AS first_thread_count,
+                   any(alert_event_uuid) AS batch_alert_event_uuid,
+                   any(alert_kind) AS batch_alert_kind
             FROM thread_dumps
             WHERE $where
             GROUP BY batch_uuid
@@ -120,6 +129,8 @@ class ThreadDumpRepository(
                 intervalMs = rs.getLong("batch_interval_ms"),
                 dumpCount = rs.getInt("dump_count"),
                 firstThreadCount = rs.getInt("first_thread_count"),
+                alertEventUuid = uuidOrNull(rs.getString("batch_alert_event_uuid")),
+                alertKind = rs.getString("batch_alert_kind").ifEmpty { null },
             )
         }
     }
@@ -141,7 +152,7 @@ class ThreadDumpRepository(
             """
             SELECT dump_uuid, batch_uuid, seq, agent_id, service_name, requested_by,
                    toUnixTimestamp64Milli(requested_at) AS requested_at_ms, toUnixTimestamp64Milli(taken_at) AS taken_at_ms,
-                   requested_count, interval_ms, thread_count, dump
+                   requested_count, interval_ms, thread_count, dump, alert_event_uuid, alert_kind
             FROM thread_dumps
             WHERE batch_uuid = (SELECT batch_uuid FROM thread_dumps WHERE batch_uuid = :uuid OR dump_uuid = :uuid LIMIT 1)
             ORDER BY seq
@@ -162,6 +173,11 @@ class ThreadDumpRepository(
                 intervalMs = rs.getLong("interval_ms"),
                 threadCount = rs.getInt("thread_count"),
                 dump = rs.getString("dump"),
+                alertEventUuid = uuidOrNull(rs.getString("alert_event_uuid")),
+                alertKind = rs.getString("alert_kind").ifEmpty { null },
             )
         }
+
+    // 수동 덤프 · 옛 줄은 빈 글자로 들어 있다
+    private fun uuidOrNull(value: String?): UUID? = value?.takeIf { it.isNotEmpty() }?.let(UUID::fromString)
 }
