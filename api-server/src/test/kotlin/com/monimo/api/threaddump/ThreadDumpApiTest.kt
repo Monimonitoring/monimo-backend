@@ -32,6 +32,7 @@ import org.springframework.web.client.RestTemplate
 import java.net.InetSocketAddress
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.sql.DataSource
 
@@ -42,10 +43,13 @@ class FakeCollector : AutoCloseable {
     val received = ConcurrentLinkedQueue<Received>()
     @Volatile var status = 503
     @Volatile var body = """{"code":"AGENT_NOT_REACHABLE","message":"이 Collector 에 연결된 에이전트가 아닙니다."}"""
+    // 답하기 전에 기다린다. 덤프가 도는 동안을 흉내 낸다
+    @Volatile var delayMs = 0L
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/internal/thread-dump") { ex ->
             received.add(Received(ex.requestHeaders.getFirst("X-Internal-Token"), ex.requestBody.readAllBytes().toString(Charsets.UTF_8)))
+            if (delayMs > 0) Thread.sleep(delayMs)
             val bytes = body.toByteArray()
             ex.responseHeaders.add("Content-Type", "application/json")
             ex.sendResponseHeaders(status, bytes.size.toLong())
@@ -62,7 +66,7 @@ class FakeCollectors : AutoCloseable {
     val a = FakeCollector()
     val b = FakeCollector()
     fun reset() {
-        listOf(a, b).forEach { it.received.clear(); it.status = 503 }
+        listOf(a, b).forEach { it.received.clear(); it.status = 503; it.delayMs = 0 }
     }
     val receivedCount get() = a.received.size + b.received.size
     override fun close() { a.close(); b.close() }
@@ -102,17 +106,21 @@ class ThreadDumpApiTest(
     users.save(User(UUID.randomUUID(), "td-viewer@app.io", passwordEncoder.encode("pw"), "보는사람", UserRole.VIEWER, now, now))
 
     val order = applications.save(Application(UUID.randomUUID(), "td-order", null, null, now, now))
-    val podUuid = UUID.randomUUID()
-    jdbc.update(
-        "INSERT INTO agents (agent_uuid, application_id, agent_key, hostname, status) VALUES (?, ?, ?, ?, 'UP')",
-        podUuid, order.id, "td-order-pod-1", "td-order-pod-1",
-    )
-    // 자동 덤프용 파드. 15번 시험이 pod-1 에 덤프를 남겨 쿨다운이 걸리므로 따로 둔다
-    val autoPodUuid = UUID.randomUUID()
-    jdbc.update(
-        "INSERT INTO agents (agent_uuid, application_id, agent_key, hostname, status) VALUES (?, ?, ?, ?, 'UP')",
-        autoPodUuid, order.id, "td-order-pod-2", "td-order-pod-2",
-    )
+
+    fun pod(agentKey: String): UUID {
+        val uuid = UUID.randomUUID()
+        jdbc.update(
+            "INSERT INTO agents (agent_uuid, application_id, agent_key, hostname, status) VALUES (?, ?, ?, ?, 'UP')",
+            uuid, order.id, agentKey, agentKey,
+        )
+        return uuid
+    }
+
+    val podUuid = pod("td-order-pod-1")
+    // 목록 시험은 덤프가 정해진 수만큼만 있는 파드로 한다
+    val listPodUuid = pod("td-order-pod-list")
+    // 자동 덤프용 파드. 15번 시험이 pod-1 에 덤프를 남기므로 따로 둔다
+    val autoPodUuid = pod("td-order-pod-2")
 
     fun json(response: ResponseEntity<String>): JsonNode = objectMapper.readTree(response.body)
 
@@ -140,14 +148,26 @@ class ThreadDumpApiTest(
     val admin = login("td-admin@app.io")
     val viewer = login("td-viewer@app.io")
 
-    // Extension 이 보내는 결과 모양 그대로 (shop #34 ⓓ)
-    fun extensionResult(threadCount: Int) = """
-        {"service":"td-order","instance":"td-order-pod-1","taken_at":"2026-10-08T09:00:01Z","elapsed_ms":66,
-         "thread_count":$threadCount,"format":"jstack","dump":"\"main\" #1 prio=5 os_prio=0\n   java.lang.Thread.State: RUNNABLE\n"}
-    """.trimIndent()
+    fun dumpText(n: Int) = "\"main\" #1 prio=5 cpu=${n}.00ms runnable\n   java.lang.Thread.State: RUNNABLE\n"
 
-    fun request(token: String, uuid: UUID = podUuid, timeoutMs: Long? = 3000) =
-        call(HttpMethod.POST, "/api/v1/agents/$uuid/thread-dumps", token, mapOf("timeout_ms" to timeoutMs))
+    // 묶음 Extension 이 보내는 결과. 장마다 thread_count 를 다르게 둬 순서를 확인한다
+    fun extensionBatch(vararg threadCounts: Int): String {
+        val items = threadCounts.mapIndexed { i, n ->
+            mapOf("seq" to i + 1, "taken_at" to Instant.now().plusSeconds(i * 3L).toString(), "elapsed_ms" to 66, "thread_count" to n, "dump" to dumpText(n))
+        }
+        return objectMapper.writeValueAsString(mapOf("service" to "td-order", "instance" to "td-order-pod-1", "format" to "jstack", "dumps" to items))
+    }
+
+    // 묶음 이전 Extension 의 결과 모양 (shop #34 ⓓ)
+    fun extensionSingle(threadCount: Int) = objectMapper.writeValueAsString(
+        mapOf("service" to "td-order", "instance" to "td-order-pod-1", "taken_at" to Instant.now().toString(), "elapsed_ms" to 66,
+            "thread_count" to threadCount, "format" to "jstack", "dump" to dumpText(threadCount)),
+    )
+
+    fun savedBatches(agentKey: String) = dumps.findBatchPage(null, agentKey, null, null, 500).size
+
+    fun request(token: String, uuid: UUID = podUuid, body: Map<String, Any?> = emptyMap()) =
+        call(HttpMethod.POST, "/api/v1/agents/$uuid/thread-dumps", token, body)
 
     fun autoRequest(uuid: UUID = autoPodUuid, token: String? = "test-internal-token", requestedBy: String? = null): ResponseEntity<String> {
         val headers = HttpHeaders().apply {
@@ -158,35 +178,50 @@ class ThreadDumpApiTest(
         return plain.exchange(rest.rootUri + "/api/v1/internal/thread-dumps", HttpMethod.POST, HttpEntity(objectMapper.writeValueAsString(body), headers), String::class.java)
     }
 
-    lateinit var firstDumpUuid: String
+    fun singleRow(agentKey: String, requestedBy: String, requestedAt: Instant): ThreadDumpRow {
+        val uuid = UUID.randomUUID()
+        val ms = requestedAt.toEpochMilli()
+        return ThreadDumpRow(uuid, uuid, 1, agentKey, "td-order", requestedBy, ms, ms, 1, 0, 1, "old")
+    }
+
+    lateinit var firstBatch: JsonNode
 
     Given("덤프 요청 (15번)") {
         When("Collector 한 대만 에이전트를 쥐고 있으면") {
             fakes.reset()
             fakes.b.status = 200
-            fakes.b.body = extensionResult(42)
+            fakes.b.body = extensionBatch(42, 43, 44)
             val response = request(admin)
             val data = json(response)["data"]
 
-            Then("200 이고 그 한 대의 결과가 저장돼 돌아온다") {
+            Then("200 이고 세 장이 한 묶음으로 저장돼 돌아온다") {
                 response.statusCode.value() shouldBe 200
                 data["agent_uuid"].asText() shouldBe podUuid.toString()
-                data["agent_key"].asText() shouldBe "td-order-pod-1"
-                data["service_name"].asText() shouldBe "td-order"
                 data["requested_by"].asText() shouldBe "td-admin@app.io"
-                data["thread_count"].asInt() shouldBe 42
-                data["dump"].asText().startsWith("\"main\" #1") shouldBe true
-                firstDumpUuid = data["dump_uuid"].asText()
+                data["requested_count"].asInt() shouldBe 3
+                data["interval_ms"].asLong() shouldBe 3000
+                data["dump_count"].asInt() shouldBe 3
+                data["dumps"].map { it["seq"].asInt() } shouldContainExactly listOf(1, 2, 3)
+                data["dumps"].map { it["thread_count"].asInt() } shouldContainExactly listOf(42, 43, 44)
+                firstBatch = data
             }
 
-            Then("두 대 모두에게 내부 토큰과 service · instance · timeout_ms 를 보냈다") {
+            Then("맨 위 dump_uuid · thread_count · dump 는 첫 장 값이다 (묶음 이전 화면용)") {
+                data["dump_uuid"].asText() shouldBe data["dumps"][0]["dump_uuid"].asText()
+                data["thread_count"].asInt() shouldBe 42
+                data["dump"].asText().startsWith("\"main\" #1") shouldBe true
+            }
+
+            Then("두 대 모두에게 내부 토큰과 기본 묶음(3장 · 3초 · 회신 여유 5초)을 보냈다") {
                 fakes.receivedCount shouldBe 2
                 val sent = fakes.b.received.first()
                 sent.token shouldBe tokenProps.internalToken
                 val body = objectMapper.readTree(sent.body)
                 body["service"].asText() shouldBe "td-order"
                 body["instance"].asText() shouldBe "td-order-pod-1"
-                body["timeout_ms"].asLong() shouldBe 3000
+                body["count"].asInt() shouldBe 3
+                body["interval_ms"].asLong() shouldBe 3000
+                body["timeout_ms"].asLong() shouldBe 5000
             }
         }
 
@@ -198,6 +233,18 @@ class ThreadDumpApiTest(
                 response.statusCode.value() shouldBe 503
                 json(response)["error"]["code"].asText() shouldBe "AGENT_NOT_REACHABLE"
                 fakes.receivedCount shouldBe 4
+            }
+        }
+
+        When("Collector 가 503 이 아닌 오류로 답하면") {
+            fakes.reset()
+            fakes.a.status = 500
+            fakes.b.status = 500
+            val response = request(admin)
+
+            Then("다시 묻지 않고 503 AGENT_NOT_REACHABLE") {
+                response.statusCode.value() shouldBe 503
+                fakes.receivedCount shouldBe 2
             }
         }
 
@@ -214,29 +261,69 @@ class ThreadDumpApiTest(
             }
         }
 
-        When("Collector 가 503 이 아닌 오류로 답하면") {
+        When("묶음 이전 Extension 이 한 장만 돌려주면") {
             fakes.reset()
-            fakes.a.status = 500
-            fakes.b.status = 500
-            val response = request(admin)
+            fakes.a.status = 200
+            fakes.a.body = extensionSingle(7)
+            val data = json(request(admin))["data"]
 
-            Then("다시 묻지 않고 503 AGENT_NOT_REACHABLE") {
-                response.statusCode.value() shouldBe 503
-                fakes.receivedCount shouldBe 2
+            Then("1장 묶음으로 저장한다") {
+                data["requested_count"].asInt() shouldBe 1
+                data["dump_count"].asInt() shouldBe 1
+                data["thread_count"].asInt() shouldBe 7
             }
         }
 
-        When("200 인데 결과에 dump 가 없으면") {
+        When("세 장을 요청했는데 두 장만 오면") {
             fakes.reset()
             fakes.a.status = 200
-            fakes.a.body = """{"service":"td-order","instance":"td-order-pod-1"}"""
-            val before = dumps.findPage(null, "td-order-pod-1", null, null, 500).size
+            fakes.a.body = extensionBatch(5, 6)
+            val data = json(request(admin))["data"]
+
+            Then("뜬 두 장을 저장하고 요청한 장 수는 3 으로 남는다") {
+                data["requested_count"].asInt() shouldBe 3
+                data["dump_count"].asInt() shouldBe 2
+            }
+        }
+
+        When("200 인데 결과에 쓸 수 있는 장이 없으면") {
+            fakes.reset()
+            fakes.a.status = 200
+            fakes.a.body = """{"service":"td-order","instance":"td-order-pod-1","dumps":[{"seq":1}]}"""
+            val before = savedBatches("td-order-pod-1")
             val response = request(admin)
 
             Then("502 THREAD_DUMP_INVALID 이고 저장하지 않는다") {
                 response.statusCode.value() shouldBe 502
                 json(response)["error"]["code"].asText() shouldBe "THREAD_DUMP_INVALID"
-                dumps.findPage(null, "td-order-pod-1", null, null, 500).size shouldBe before
+                savedBatches("td-order-pod-1") shouldBe before
+            }
+        }
+
+        When("묶음 길이가 20초를 넘게 부르면") {
+            fakes.reset()
+            val response = request(admin, body = mapOf("count" to 5, "interval_ms" to 6000))
+
+            Then("400 이고 Collector 를 부르지 않는다") {
+                response.statusCode.value() shouldBe 400
+                json(response)["error"]["code"].asText() shouldBe "INVALID_REQUEST"
+                fakes.receivedCount shouldBe 0
+            }
+        }
+
+        When("같은 파드의 묶음이 도는 중에 또 부르면") {
+            fakes.reset()
+            fakes.a.status = 200
+            fakes.a.body = extensionBatch(1, 2, 3)
+            fakes.a.delayMs = 1_500
+            val first = CompletableFuture.supplyAsync { request(admin) }
+            while (fakes.a.received.isEmpty()) Thread.sleep(20)
+            val second = request(admin)
+
+            Then("뒤의 요청은 409 THREAD_DUMP_IN_PROGRESS 이고 앞의 묶음은 끝난다") {
+                second.statusCode.value() shouldBe 409
+                json(second)["error"]["code"].asText() shouldBe "THREAD_DUMP_IN_PROGRESS"
+                first.join().statusCode.value() shouldBe 200
             }
         }
 
@@ -261,30 +348,32 @@ class ThreadDumpApiTest(
     }
 
     Given("덤프 목록 (16번)") {
-        // 한 건 더 만들어 두 건이 되게 한다
         fakes.reset()
         fakes.a.status = 200
-        fakes.a.body = extensionResult(7)
-        val second = json(request(admin))["data"]["dump_uuid"].asText()
+        fakes.a.body = extensionBatch(10, 11, 12)
+        val older = json(request(admin, uuid = listPodUuid))["data"]["batch_uuid"].asText()
+        fakes.a.body = extensionBatch(20, 21, 22)
+        val newer = json(request(admin, uuid = listPodUuid))["data"]["batch_uuid"].asText()
 
         When("agent_key 로 거르면") {
-            val data = json(call(HttpMethod.GET, "/api/v1/thread-dumps?agent_key=td-order-pod-1&limit=500", viewer))["data"]
+            val data = json(call(HttpMethod.GET, "/api/v1/thread-dumps?agent_key=td-order-pod-list&limit=500", viewer))["data"]
 
-            Then("최근순 두 건이고 본문은 없다") {
-                data.map { it["dump_uuid"].asText() } shouldContainExactly listOf(second, firstDumpUuid)
+            Then("최근순 묶음 두 줄이고 본문은 없다") {
+                data.map { it["batch_uuid"].asText() } shouldContainExactly listOf(newer, older)
                 data.first().has("dump") shouldBe false
-                data.first()["thread_count"].asInt() shouldBe 7
+                data.first()["dump_count"].asInt() shouldBe 3
+                data.first()["thread_count"].asInt() shouldBe 20
             }
         }
 
         When("limit 1 로 두 쪽을 읽으면") {
-            val first = json(call(HttpMethod.GET, "/api/v1/thread-dumps?service_name=td-order&limit=1", viewer))
+            val first = json(call(HttpMethod.GET, "/api/v1/thread-dumps?agent_key=td-order-pod-list&limit=1", viewer))
             val cursor = first["page"]["next_cursor"].asText()
-            val next = json(call(HttpMethod.GET, "/api/v1/thread-dumps?service_name=td-order&limit=1&cursor=$cursor", viewer))
+            val next = json(call(HttpMethod.GET, "/api/v1/thread-dumps?agent_key=td-order-pod-list&limit=1&cursor=$cursor", viewer))
 
             Then("겹치지 않고 이어진다") {
-                first["data"].map { it["dump_uuid"].asText() } shouldContainExactly listOf(second)
-                next["data"].map { it["dump_uuid"].asText() } shouldContainExactly listOf(firstDumpUuid)
+                first["data"].map { it["batch_uuid"].asText() } shouldContainExactly listOf(newer)
+                next["data"].map { it["batch_uuid"].asText() } shouldContainExactly listOf(older)
                 next["page"]["next_cursor"].isNull shouldBe true
             }
         }
@@ -303,17 +392,17 @@ class ThreadDumpApiTest(
         When("내부 토큰으로 처음 부르면") {
             fakes.reset()
             fakes.a.status = 200
-            fakes.a.body = extensionResult(11)
+            fakes.a.body = extensionBatch(11, 12, 13)
             val response = autoRequest()
             val data = json(response)["data"]
 
-            Then("덤프를 떠서 저장하고 requested_by 는 detector 다") {
+            Then("기본 묶음을 떠서 저장하고 requested_by 는 detector 다") {
                 response.statusCode.value() shouldBe 200
                 data["skipped"].asBoolean() shouldBe false
                 data["agent_key"].asText() shouldBe "td-order-pod-2"
+                data["dump_count"].asInt() shouldBe 3
                 data["thread_count"].asInt() shouldBe 11
-                fakes.receivedCount shouldBe 2
-                val saved = json(call(HttpMethod.GET, "/api/v1/thread-dumps/${data["dump_uuid"].asText()}", viewer))["data"]
+                val saved = json(call(HttpMethod.GET, "/api/v1/thread-dumps/${data["batch_uuid"].asText()}", viewer))["data"]
                 saved["requested_by"].asText() shouldBe "detector"
             }
         }
@@ -326,42 +415,33 @@ class ThreadDumpApiTest(
             Then("200 skipped 이고 Collector 를 부르지 않는다") {
                 response.statusCode.value() shouldBe 200
                 data["skipped"].asBoolean() shouldBe true
-                data["dump_uuid"].isNull shouldBe true
+                data["batch_uuid"].isNull shouldBe true
                 data["last_dump_at"].isNull shouldBe false
                 fakes.receivedCount shouldBe 0
             }
         }
 
         When("직전 덤프가 쿨다운보다 오래된 파드로 부르면") {
-            // pod-3 에 6분 전 덤프를 직접 넣어 둔다 — 쿨다운(5분)이 지난 상태
-            val oldPodUuid = UUID.randomUUID()
-            jdbc.update(
-                "INSERT INTO agents (agent_uuid, application_id, agent_key, hostname, status) VALUES (?, ?, ?, ?, 'UP')",
-                oldPodUuid, order.id, "td-order-pod-3", "td-order-pod-3",
-            )
-            dumps.insert(ThreadDumpRow(UUID.randomUUID(), "td-order-pod-3", "td-order", "detector", Instant.now().minusSeconds(360).toEpochMilli(), 1, "old"))
+            // 6분 전 자동 덤프를 직접 넣어 둔다 — 쿨다운(5분)이 지난 상태
+            val oldPodUuid = pod("td-order-pod-3")
+            dumps.insert(listOf(singleRow("td-order-pod-3", "detector", Instant.now().minusSeconds(360))))
             fakes.reset()
             fakes.b.status = 200
-            fakes.b.body = extensionResult(5)
+            fakes.b.body = extensionBatch(5, 5, 5)
             val data = json(autoRequest(uuid = oldPodUuid))["data"]
 
             Then("다시 뜬다") {
                 data["skipped"].asBoolean() shouldBe false
-                data["thread_count"].asInt() shouldBe 5
                 fakes.receivedCount shouldBe 2
             }
         }
 
         When("1분 전에 사람이 뜬 덤프만 있는 파드로 부르면") {
-            val manualPodUuid = UUID.randomUUID()
-            jdbc.update(
-                "INSERT INTO agents (agent_uuid, application_id, agent_key, hostname, status) VALUES (?, ?, ?, ?, 'UP')",
-                manualPodUuid, order.id, "td-order-pod-4", "td-order-pod-4",
-            )
-            dumps.insert(ThreadDumpRow(UUID.randomUUID(), "td-order-pod-4", "td-order", "td-admin@app.io", Instant.now().minusSeconds(60).toEpochMilli(), 1, "manual"))
+            val manualPodUuid = pod("td-order-pod-4")
+            dumps.insert(listOf(singleRow("td-order-pod-4", "td-admin@app.io", Instant.now().minusSeconds(60))))
             fakes.reset()
             fakes.a.status = 200
-            fakes.a.body = extensionResult(8)
+            fakes.a.body = extensionBatch(8, 8, 8)
             val data = json(autoRequest(uuid = manualPodUuid))["data"]
 
             Then("쿨다운에 세지 않고 새로 뜬다") {
@@ -388,14 +468,22 @@ class ThreadDumpApiTest(
     }
 
     Given("덤프 상세 (17번)") {
-        When("있는 uuid 로 부르면") {
-            val data = json(call(HttpMethod.GET, "/api/v1/thread-dumps/$firstDumpUuid", viewer))["data"]
+        When("묶음 uuid 로 부르면") {
+            val data = json(call(HttpMethod.GET, "/api/v1/thread-dumps/${firstBatch["batch_uuid"].asText()}", viewer))["data"]
 
-            Then("본문과 agent_uuid 까지 나온다") {
-                data["dump_uuid"].asText() shouldBe firstDumpUuid
+            Then("장 전부가 seq 순으로 본문까지 나온다") {
                 data["agent_uuid"].asText() shouldBe podUuid.toString()
-                data["thread_count"].asInt() shouldBe 42
-                data["dump"].asText().contains("RUNNABLE") shouldBe true
+                data["dumps"].map { it["thread_count"].asInt() } shouldContainExactly listOf(42, 43, 44)
+                data["dumps"][2]["dump"].asText().contains("RUNNABLE") shouldBe true
+            }
+        }
+
+        When("첫 장의 dump_uuid 로 부르면 (묶음 이전 화면)") {
+            val data = json(call(HttpMethod.GET, "/api/v1/thread-dumps/${firstBatch["dump_uuid"].asText()}", viewer))["data"]
+
+            Then("그 장의 묶음이 나온다") {
+                data["batch_uuid"].asText() shouldBe firstBatch["batch_uuid"].asText()
+                data["dump_count"].asInt() shouldBe 3
             }
         }
 

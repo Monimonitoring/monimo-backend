@@ -23,10 +23,11 @@ data class EvaluationProperties(
         // 끄면 경보는 그대로 돌고 덤프만 안 부른다 (실험 · 장애 때)
         val enabled: Boolean = true,
         val connectTimeout: Duration = Duration.ofSeconds(1),
-        // API server 가 덤프를 끝내는 데 걸릴 수 있는 최악. Collector 호출 한 번이 덤프 5초(ThreadDumpService.DEFAULT_TIMEOUT_MS)
-        // + 여유 2초(monimo.collector.response-margin) = 7초이고, 답이 없으면 한 번 더 부른다 → 14초.
-        // API server 상수를 옮겨 적은 값이라 그쪽이 바뀌면 같이 고친다 (AGENTS §6)
-        val upstreamWorst: Duration = Duration.ofSeconds(14),
+        // API server 가 덤프 묶음을 끝내는 데 걸릴 수 있는 최악. 묶음 3장 · 3초 간격 = 6초(ThreadDumpService.DEFAULT_COUNT · DEFAULT_INTERVAL_MS)
+        // + 회신 여유 5초(monimo.thread-dump.timeout) + 응답 여유 2초(monimo.collector.response-margin) = 13초.
+        // 다시 부르는 것은 Collector 가 전부 바로 503 을 줄 때뿐이라 더하지 않는다.
+        // API server 값을 옮겨 적은 것이라 그쪽이 바뀌면 같이 고친다 (AGENTS §6)
+        val upstreamWorst: Duration = Duration.ofSeconds(13),
         // upstreamWorst 보다 길어야 한다(기동 때 검사). 짧으면 API server 는 저장했는데 여기서는 실패로 남는다.
         // 덤프 스레드에서 부르므로 길어도 평가 주기는 밀리지 않는다 (AutoDumpLauncher)
         val requestTimeout: Duration = Duration.ofSeconds(16),

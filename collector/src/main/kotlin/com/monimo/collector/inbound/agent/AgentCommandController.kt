@@ -48,10 +48,13 @@ class AgentCommandController(
         return if (hub.complete(commandId, body)) ResponseEntity.ok().build() else ResponseEntity.notFound().build()
     }
 
+    // count 장을 interval_ms 간격으로 뜬다. 없으면 한 장(묶음 이전 API server). timeout_ms 는 마지막 장 뒤 회신까지의 여유
     data class ThreadDumpRequest(
         val service: String,
         val instance: String,
         @param:JsonProperty("timeout_ms") val timeoutMs: Long? = null,
+        @param:JsonProperty("count") val count: Int? = null,
+        @param:JsonProperty("interval_ms") val intervalMs: Long? = null,
     )
 
     // API server 팬아웃이 Collector 마다 부른다. 이 Collector 가 그 에이전트를 쥐고 있으면 덤프를 받아 동기로 돌려주고(200),
@@ -63,13 +66,19 @@ class AgentCommandController(
     ): DeferredResult<ResponseEntity<Any>> {
         if (!matches(props.internalToken, token)) return DeferredResult<ResponseEntity<Any>>().apply { setResult(UNAUTHORIZED) }
         val timeout = req.timeoutMs?.let { Duration.ofMillis(it) }?.coerceIn(Duration.ofSeconds(1), props.maxDumpTimeout) ?: props.defaultDumpTimeout
-        return hub.dispatch(AgentKey(req.service, req.instance), timeout)
+        val count = (req.count ?: 1).coerceIn(1, MAX_COUNT)
+        val interval = Duration.ofMillis((req.intervalMs ?: 0).coerceIn(0, MAX_INTERVAL_MS))
+        // 묶음 길이를 더해도 max-dump-timeout 을 넘기지 않는다. API server 가 25초 안으로 보내므로 평소엔 자르지 않는다
+        val wait = interval.multipliedBy((count - 1).toLong()).plus(timeout).coerceAtMost(props.maxDumpTimeout)
+        return hub.dispatch(AgentKey(req.service, req.instance), wait, count, interval)
             ?: DeferredResult<ResponseEntity<Any>>().apply { setResult(NOT_REACHABLE) }
     }
 
     companion object {
         const val AGENT_TOKEN_HEADER = "X-Monimo-Agent-Token"
         const val INTERNAL_TOKEN_HEADER = "X-Internal-Token"
+        private const val MAX_COUNT = 5
+        private const val MAX_INTERVAL_MS = 10_000L
 
         private val UNAUTHORIZED: ResponseEntity<Any> =
             ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(mapOf("code" to "UNAUTHORIZED", "message" to "토큰이 없거나 틀렸습니다."))

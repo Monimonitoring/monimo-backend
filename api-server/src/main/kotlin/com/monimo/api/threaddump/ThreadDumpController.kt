@@ -35,7 +35,7 @@ class ThreadDumpController(
         @AuthenticationPrincipal jwt: Jwt,
         @RequestBody(required = false) body: ThreadDumpRequest?,
     ): ApiResponse<ThreadDumpResponse> =
-        ApiResponse.of(threadDumpService.request(agentUuid, jwt.getClaimAsString("email"), body?.timeoutMs))
+        ApiResponse.of(threadDumpService.request(agentUuid, jwt.getClaimAsString("email"), body?.count, body?.intervalMs))
 
     @GetMapping("/thread-dumps")
     fun list(
@@ -55,7 +55,8 @@ class ThreadDumpController(
         return threadDumpService.list(serviceName, agentKey, range, cursor, PageLimit.of(limit))
     }
 
-    @GetMapping("/thread-dumps/{dumpUuid}")
-    fun get(@PathVariable dumpUuid: UUID): ApiResponse<ThreadDumpResponse> =
-        ApiResponse.of(threadDumpService.get(dumpUuid))
+    // 묶음 uuid 로 연다. 한 장의 dump_uuid 를 줘도 그 장의 묶음을 준다
+    @GetMapping("/thread-dumps/{uuid}")
+    fun get(@PathVariable uuid: UUID): ApiResponse<ThreadDumpResponse> =
+        ApiResponse.of(threadDumpService.get(uuid))
 }
