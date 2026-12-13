@@ -60,6 +60,19 @@ class AgentCommandControllerTest : BehaviorSpec({
                 mvc().finish(post("/internal/thread-dump").contentType(MediaType.APPLICATION_JSON).content(body).header("X-Internal-Token", "internal")) shouldBe 503
             }
         }
+        When("폴링 중인 에이전트에 3장 · 3초 묶음을 시키면") {
+            val m = mvc()
+            val polling = m.perform(get("/agent/commands").param("service", "shop-order").param("instance", "i-1").header("X-Monimo-Agent-Token", "agent")).andReturn()
+            val batch = """{"service":"shop-order","instance":"i-1","timeout_ms":5000,"count":3,"interval_ms":3000}"""
+            m.perform(post("/internal/thread-dump").contentType(MediaType.APPLICATION_JSON).content(batch).header("X-Internal-Token", "internal")).andReturn()
+            val command = m.perform(asyncDispatch(polling)).andReturn().response.contentAsString
+
+            Then("명령에 장 수 · 간격이 실리고 기다림은 묶음 길이 6초 + 여유 5초다") {
+                command.contains("\"count\":3") shouldBe true
+                command.contains("\"interval_ms\":3000") shouldBe true
+                command.contains("\"timeout_ms\":11000") shouldBe true
+            }
+        }
     }
 
     Given("POST /agent/commands/{id}/result") {
