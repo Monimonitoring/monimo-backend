@@ -169,12 +169,14 @@ class ThreadDumpApiTest(
     fun request(token: String, uuid: UUID = podUuid, body: Map<String, Any?> = emptyMap()) =
         call(HttpMethod.POST, "/api/v1/agents/$uuid/thread-dumps", token, body)
 
+    val alertEventUuid = UUID.randomUUID()
+
     fun autoRequest(uuid: UUID = autoPodUuid, token: String? = "test-internal-token", requestedBy: String? = null): ResponseEntity<String> {
         val headers = HttpHeaders().apply {
             contentType = MediaType.APPLICATION_JSON
             token?.let { set("X-Internal-Token", it) }
         }
-        val body = mapOf("agent_uuid" to uuid.toString(), "requested_by" to requestedBy)
+        val body = mapOf("agent_uuid" to uuid.toString(), "requested_by" to requestedBy, "alert_event_uuid" to alertEventUuid.toString(), "alert_kind" to "CPU")
         return plain.exchange(rest.rootUri + "/api/v1/internal/thread-dumps", HttpMethod.POST, HttpEntity(objectMapper.writeValueAsString(body), headers), String::class.java)
     }
 
@@ -194,8 +196,9 @@ class ThreadDumpApiTest(
             val response = request(admin)
             val data = json(response)["data"]
 
-            Then("200 이고 세 장이 한 묶음으로 저장돼 돌아온다") {
+            Then("200 이고 세 장이 한 묶음으로 저장돼 돌아온다. 사람이 뜬 덤프라 경보는 없다") {
                 response.statusCode.value() shouldBe 200
+                data["alert_event_uuid"].isNull shouldBe true
                 data["agent_uuid"].asText() shouldBe podUuid.toString()
                 data["requested_by"].asText() shouldBe "td-admin@app.io"
                 data["requested_count"].asInt() shouldBe 3
@@ -396,7 +399,7 @@ class ThreadDumpApiTest(
             val response = autoRequest()
             val data = json(response)["data"]
 
-            Then("기본 묶음을 떠서 저장하고 requested_by 는 detector 다") {
+            Then("기본 묶음을 떠서 저장하고 requested_by 는 detector, 덤프를 부른 경보 사건 · 지표가 남는다") {
                 response.statusCode.value() shouldBe 200
                 data["skipped"].asBoolean() shouldBe false
                 data["agent_key"].asText() shouldBe "td-order-pod-2"
@@ -404,6 +407,10 @@ class ThreadDumpApiTest(
                 data["thread_count"].asInt() shouldBe 11
                 val saved = json(call(HttpMethod.GET, "/api/v1/thread-dumps/${data["batch_uuid"].asText()}", viewer))["data"]
                 saved["requested_by"].asText() shouldBe "detector"
+                saved["alert_event_uuid"].asText() shouldBe alertEventUuid.toString()
+                saved["alert_kind"].asText() shouldBe "CPU"
+                val listed = json(call(HttpMethod.GET, "/api/v1/thread-dumps?agent_key=td-order-pod-2&limit=1", viewer))["data"][0]
+                listed["alert_kind"].asText() shouldBe "CPU"
             }
         }
 
