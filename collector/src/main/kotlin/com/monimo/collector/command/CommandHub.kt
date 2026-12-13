@@ -16,12 +16,15 @@ import java.util.concurrent.ConcurrentHashMap
 // 에이전트 하나를 가리키는 열쇠. Ingester 가 agent_id 로 쓰는 값과 같다 (service.name + service.instance.id)
 data class AgentKey(val service: String, val instance: String)
 
-// GET /agent/commands 의 200 본문. Extension 이 이 모양을 읽는다 (monimo-shop agent-extension Command.java)
+// GET /agent/commands 의 200 본문. Extension 이 이 모양을 읽는다 (monimo-shop agent-extension Command.java).
+// count 장을 interval_ms 간격으로 떠서 한 번에 회신한다. timeout_ms 는 이 Collector 가 결과를 기다리는 전체 시간
 data class AgentCommand(
     @get:JsonProperty("command_id") val commandId: String,
     @get:JsonProperty("type") val type: String,
     @get:JsonProperty("reply_to") val replyTo: String,
     @get:JsonProperty("timeout_ms") val timeoutMs: Long,
+    @get:JsonProperty("count") val count: Int = 1,
+    @get:JsonProperty("interval_ms") val intervalMs: Long = 0,
 ) {
     companion object {
         const val THREAD_DUMP = "THREAD_DUMP"
@@ -84,10 +87,13 @@ class CommandHub(
         pending.entries.removeIf { (_, p) -> p.expiresAt.isBefore(clock.instant()) }
     }
 
-    // 덤프 명령을 내린다. 이 Collector 가 그 에이전트를 쥐고 있지 않으면 null (팬아웃 받은 쪽이 503 을 낸다)
+    // 덤프 명령을 내린다. 이 Collector 가 그 에이전트를 쥐고 있지 않으면 null (팬아웃 받은 쪽이 503 을 낸다).
+    // timeout 은 묶음 길이까지 더한 전체 기다림이다
     @Synchronized
-    fun dispatch(key: AgentKey, timeout: Duration): DeferredResult<ResponseEntity<Any>>? {
-        val command = AgentCommand(UUID.randomUUID().toString(), AgentCommand.THREAD_DUMP, props.advertisedUrl, timeout.toMillis())
+    fun dispatch(key: AgentKey, timeout: Duration, count: Int = 1, interval: Duration = Duration.ZERO): DeferredResult<ResponseEntity<Any>>? {
+        val command = AgentCommand(
+            UUID.randomUUID().toString(), AgentCommand.THREAD_DUMP, props.advertisedUrl, timeout.toMillis(), count, interval.toMillis(),
+        )
         val result = DeferredResult<ResponseEntity<Any>>(timeout.toMillis(), DUMP_TIMEOUT)
         inflight[command.commandId] = result
         result.onCompletion { inflight.remove(command.commandId, result) }
