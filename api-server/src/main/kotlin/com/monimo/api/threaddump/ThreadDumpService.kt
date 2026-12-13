@@ -41,14 +41,15 @@ class ThreadDumpService(
     }
 
     // Detector 가 경보 때 부르는 자동 덤프 (#164). 파드당 쿨다운 안에 한 번만 — 메모리 집합이 같은 인스턴스의 동시 호출을,
-    // CH 의 최근 덤프가 인스턴스가 여럿이거나 재시작된 뒤를 막는다. 사람이 방금 뜬 덤프도 센다 (덤프가 쌓이는 것을 막는 게 목적)
+    // CH 의 최근 덤프가 인스턴스가 여럿이거나 재시작된 뒤를 막는다. 사람이 뜬 덤프는 세지 않는다 — 그 뒤에 일이 났을 수 있어 경보 순간의 모습이 따로 필요하다
     fun autoRequest(agentUuid: UUID, requestedBy: String?): AutoThreadDumpResponse {
         val agent = findAgent(agentUuid)
         if (!inFlight.add(agent.agentKey)) return skipped(agent, lastDumpAtMs = null)
         try {
+            val by = requestedBy?.takeIf { it.isNotBlank() } ?: AUTO_REQUESTED_BY
             val since = Instant.now().minus(AUTO_COOLDOWN).toEpochMilli()
-            dumps.findLatestRequestedAtMs(agent.agentKey, since)?.let { return skipped(agent, it) }
-            val row = dump(agent, requestedBy?.takeIf { it.isNotBlank() } ?: AUTO_REQUESTED_BY, Duration.ofMillis(DEFAULT_TIMEOUT_MS))
+            dumps.findLatestRequestedAtMs(agent.agentKey, by, since)?.let { return skipped(agent, it) }
+            val row = dump(agent, by, Duration.ofMillis(DEFAULT_TIMEOUT_MS))
             return AutoThreadDumpResponse(
                 skipped = false, agentKey = row.agentKey, serviceName = row.serviceName,
                 dumpUuid = row.dumpUuid, threadCount = row.threadCount, lastDumpAt = NanoTime.formatMillis(row.requestedAtMs),
