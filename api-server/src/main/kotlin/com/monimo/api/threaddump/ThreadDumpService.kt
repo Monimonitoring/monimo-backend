@@ -13,6 +13,8 @@ import com.monimo.api.threaddump.dto.AutoThreadDumpResponse
 import com.monimo.api.threaddump.dto.ThreadDumpCursor
 import com.monimo.api.threaddump.dto.ThreadDumpResponse
 import com.monimo.api.threaddump.dto.ThreadDumpSummary
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Duration
 import java.time.Instant
@@ -68,19 +70,30 @@ class ThreadDumpService(
         agents.findOne(agentUuid) ?: throw ApiException(ErrorCode.NOT_FOUND, "파드를 찾을 수 없습니다.")
 
     private fun dump(agent: AgentRow, requestedBy: String, timeout: Duration): ThreadDumpRow {
-        val body = dumped(agent.serviceName, agent.agentKey, timeout)
-        val result = objectMapper.readTree(body)
+        val (threadCount, text) = parse(dumped(agent.serviceName, agent.agentKey, timeout))
         val row = ThreadDumpRow(
             dumpUuid = UUID.randomUUID(),
             agentKey = agent.agentKey,
             serviceName = agent.serviceName,
             requestedBy = requestedBy,
             requestedAtMs = Instant.now().truncatedTo(ChronoUnit.MILLIS).toEpochMilli(),
-            threadCount = result.path("thread_count").asInt(),
-            dump = result.path("dump").asText(),
+            threadCount = threadCount,
+            dump = text,
         )
         dumps.insert(row)
         return row
+    }
+
+    // Extension 결과의 스레드 수 · 본문. 없거나 JSON 이 아니면 저장하지 않는다 — 빈 줄이 남으면 자동 덤프 쿨다운이 5분 동안 진짜 덤프를 막는다
+    private fun parse(body: String): Pair<Int, String> {
+        val node = runCatching { objectMapper.readTree(body) }.getOrNull()
+        val threadCount = node?.get("thread_count")?.takeIf { it.canConvertToInt() }?.asInt() ?: 0
+        val dump = node?.get("dump")?.takeIf { it.isTextual }?.asText().orEmpty()
+        if (threadCount <= 0 || dump.isBlank()) {
+            log.warn("읽을 수 없는 덤프 결과 : {}", body.take(200))
+            throw ApiException(ErrorCode.THREAD_DUMP_INVALID)
+        }
+        return threadCount to dump
     }
 
     // 200 을 준 한 대의 본문. 전부 "내 에이전트 아님" 이면 폴링이 옮겨 가는 빈틈일 수 있어 한 번 더 묻는다 (합의안 1).
@@ -121,6 +134,7 @@ class ThreadDumpService(
     )
 
     private companion object {
+        val log: Logger = LoggerFactory.getLogger(ThreadDumpService::class.java)
         const val DEFAULT_TIMEOUT_MS = 5_000L
         const val MIN_TIMEOUT_MS = 1_000L
         // Collector max-dump-timeout(30초)과 같다. 더 길게 보내도 Collector 가 30초에서 자른다
