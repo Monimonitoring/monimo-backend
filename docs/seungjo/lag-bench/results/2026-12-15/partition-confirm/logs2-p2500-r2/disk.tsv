@@ -1,0 +1,6 @@
+time	where	mac_free_gb	docker_free_gb
+01:11:59	start	212	310
+01:12:17	A-logs2-start	212	310
+01:15:39	A-logs2-n10000-r1	210	309
+01:19:01	A-logs2-n10000-r2	208	307
+01:22:23	A-logs2-n10000-r3	207	306

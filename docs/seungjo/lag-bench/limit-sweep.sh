@@ -97,11 +97,11 @@ ingesters_up() {
 restore() {
   docker rm -f monimo-dev-ingester-2 > /dev/null 2>&1
   docker stop monimo-dev-ingester-1 > /dev/null 2>&1
-  # compose 기본값과 같게 : raw.logs 3 · 나머지 1 · 보관 7일, Ingester 는 env 없이 (기본값이 ADR #82 값이다)
-  recreate raw.logs 3 604800000
+  # compose 기본값과 같게 : raw.logs 2 · 나머지 1 · 보관 7일, Ingester 는 env 없이 (기본값이 ADR #82 값이다)
+  recreate raw.logs 2 604800000
   for t in raw.traces raw.metrics; do recreate "$t" 1 604800000; done
   docker compose --profile ingester up -d --no-deps --no-build --force-recreate --wait ingester > /dev/null 2>&1
-  echo "== 토픽을 logs 3 · 나머지 1 · 보관 7일로, Ingester 를 한 대 · 한도 없는 기본 설정으로 되돌렸다"
+  echo "== 토픽을 logs 2 · 나머지 1 · 보관 7일로, Ingester 를 한 대 · 한도 없는 기본 설정으로 되돌렸다"
 }
 trap restore EXIT
 
