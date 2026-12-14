@@ -25,6 +25,8 @@ CPUS=${CPUS:-2}
 MEM=${MEM:-4g}
 JAVA_OPTS=${JAVA_OPTS:-"-XX:MaxRAMPercentage=75"} # 4g 면 힙 약 3GiB
 # 묶음 설정 : mid4m-500ms (max-poll-records:fetch.min.bytes:fetch.max.wait:max.partition.fetch.bytes)
+# replay 압축 (#320) : ramp.sh 가 읽는다. 압축마다 OUT 을 나눈다
+export REPLAY_COMPRESSION=${REPLAY_COMPRESSION:-none} REPLAY_LINGER_MS=${REPLAY_LINGER_MS:-5}
 CONFIG=${CONFIG:-"5000:4MB:500ms:16777216"}
 A_LOGS=${A_LOGS:-"3 6"}
 A_STEPS=${A_STEPS:-"5000 7500 10000 12500 15000"}
@@ -118,14 +120,31 @@ print(int(bool(res) and all(res.values())), int(res.get("logs", False)))
 PY
 }
 
+# raw 토픽 셋의 「디스크 바이트 끝오프셋」 (#320 : 압축하면 레코드당 디스크가 얼마나 주나). 파티션을 다 더한다
+topic_size() {
+  local t=$1 bytes offs
+  bytes=$(docker exec monimo-dev-kafka-1 /opt/kafka/bin/kafka-log-dirs.sh --bootstrap-server localhost:29092 --describe \
+    --topic-list "$t" 2> /dev/null | tail -1 | python3 -c 'import json,sys; d=json.load(sys.stdin); print(sum(p["size"] for b in d["brokers"] for l in b["logDirs"] for p in l["partitions"]))')
+  offs=$(docker exec monimo-dev-kafka-1 /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:29092 --topic "$t" 2> /dev/null \
+    | awk -F: '{s+=$3} END {print s+0}')
+  echo "$bytes $offs"
+}
+sizes() { for t in raw.logs raw.traces raw.metrics; do echo "$t $(topic_size "$t")"; done; }
+
 # 한 회차 : $1 이름 $2 인스턴스 $3 회차. plan.tsv 에 남기고 판정을 돌려준다
 step() {
   # all · logs 는 local 이어야 한다 : 경계 반복은 subshell 밖에서 불려 climb 의 판정을 덮어썼다 (짧은 시험에서 logs 가 무너진 뒤에도 더 올랐다)
   local out="$OUT/$1/n$2-r$3" all logs
   # 진행 기록은 stderr 로 : stdout 은 마지막 줄(판정)만 남겨 climb 이 읽는다
   echo "== $1 · 인스턴스 $2 · 회차 $3" >&2
+  local before; before=$(sizes)
   INGESTERS="$INGESTERS" INGESTER_PORTS="$INGESTER_PORTS" SIGNAL=logs+traces+metrics LOADER=replay POOL="$POOL" \
     STEPS="$2" STEP_SEC="$STEP_SEC" DRAIN=reset WORKERS=2 OUT="$out" "$HERE/ramp.sh" >&2
+  # 이 회차에 쌓인 디스크 바이트 ÷ 레코드 (압축 비교용, size.tsv)
+  paste <(echo "$before") <(sizes) | while read -r t b0 o0 _ b1 o1; do
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$t" $((b1 - b0)) $((o1 - o0)) \
+      "$(python3 -c "print(round(($b1-$b0)/max($o1-$o0,1),1))")" >> "$OUT/size.tsv"
+  done
   truncate_ch >&2
   disk_guard "$1-n$2-r$3" >&2
   read -r all logs <<< "$(verdict "$out")"
@@ -184,6 +203,7 @@ steps_from() { # $1 시작 $2 끝 : STEP_GAP 간격, MIN_STEP 아래는 자른�
 }
 
 : > "$OUT/plan.tsv"
+printf 'name\tn\trep\ttopic\tbytes\trecords\tbytes_per_record\n' > "$OUT/size.tsv"
 printf 'time\twhere\tmac_free_gb\tdocker_free_gb\n' > "$OUT/disk.tsv"
 disk_guard start
 LP="" TP=1 LA=0 LB=0

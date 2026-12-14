@@ -65,8 +65,9 @@ def load(path):
 def replay(a) -> None:
     pool = load(f"{a.pool}/{a.signal}.bin")
     topic = f"raw.{a.signal}"
-    # 압축 없음 · acks=1 : 넣는 쪽 비용을 줄인다. 묶기는 5ms 기다린다 (kafka-python 때와 같은 값)
-    p = Producer({"bootstrap.servers": a.bootstrap, "acks": 1, "linger.ms": 5, "compression.type": "none",
+    # acks=1 : 넣는 쪽 비용을 줄인다. 압축 · 묶기 기다림은 Collector 와 같은 모양으로 잴 때 바꾼다 (#320).
+    # 기본은 압축 없음 · 5ms (kafka-python 때와 같은 값)
+    p = Producer({"bootstrap.servers": a.bootstrap, "acks": 1, "linger.ms": a.linger_ms, "compression.type": a.compression,
                   "message.max.bytes": 16 << 20, "queue.buffering.max.messages": 1_000_000,
                   "queue.buffering.max.kbytes": 1 << 20})
     stats = open(a.stats, "w") if a.stats else None
@@ -107,6 +108,9 @@ def main() -> None:
     p.add_argument("--rate", type=float, default=100, help="replay : 초당 레코드")
     p.add_argument("--duration", type=float, default=180)
     p.add_argument("--stats", default="")
+    p.add_argument("--compression", default="none", choices=["none", "zstd", "lz4", "snappy", "gzip"],
+                   help="replay : 프로듀서 압축 (#320). 압축은 묶음 단위라 --linger-ms 와 같이 본다")
+    p.add_argument("--linger-ms", type=int, default=5, help="replay : 묶음을 채우려고 기다리는 최대 ms")
     a = p.parse_args()
     (dump if a.mode == "dump" else replay)(a)
 
