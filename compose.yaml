@@ -228,6 +228,9 @@ services:
       - "${COLLECTOR_MANAGEMENT_PORT:-18081}:18081"
     environment:
       SPRING_PROFILES_ACTIVE: local
+      # 프로듀서 압축 · 묶기 기다림 (#320). 기본은 압축 없음 · 0ms (Kafka 3.x 기본값). 측정에서만 바꾼다
+      MONIMO_COLLECTOR_COMPRESSION_TYPE: ${COLLECTOR_COMPRESSION_TYPE:-none}
+      MONIMO_COLLECTOR_LINGER_MS: ${COLLECTOR_LINGER_MS:-0}
       # local 프로필의 localhost 대신 컨테이너 이름으로
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"

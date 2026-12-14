@@ -27,6 +27,9 @@ WAIT_MAX=${WAIT_MAX:-60}
 DRAIN=${DRAIN:-wait}
 # 부하 : loadgen = 가짜 인스턴스로 Collector 에 보낸다(기본) · replay = 떠 둔 raw 레코드를 Kafka 에 바로 넣는다 (#310, loadgen/replay.py)
 LOADER=${LOADER:-loadgen}
+# replay 의 프로듀서 압축 · 묶기 기다림 (#320). Collector 의 MONIMO_COLLECTOR_COMPRESSION_TYPE · LINGER_MS 와 같은 뜻
+REPLAY_COMPRESSION=${REPLAY_COMPRESSION:-none}
+REPLAY_LINGER_MS=${REPLAY_LINGER_MS:-5}
 if [ "$LOADER" = replay ]; then
   POOL=${POOL:?replay.py dump 가 떠 둔 폴더}
   export LOADER
@@ -104,7 +107,8 @@ for n in $STEPS; do
       rate=$(python3 -c "print($n * $(per_instance "$s"))")
       docker run -d --name "monimo-lag-loadgen-$s" --network monimo-dev -v "$POOL:/pool" -v "$DIR:/out" \
         monimo-lag-loadgen:dev replay.py replay --signal "$s" --rate "$rate" --duration "$STEP_SEC" \
-        --stats "/out/loadgen-$n-$s.tsv" > /dev/null || { echo "-- 부하 도구를 못 띄웠다 : 멈춘다"; exit 1; }
+        --stats "/out/loadgen-$n-$s.tsv" --compression "$REPLAY_COMPRESSION" --linger-ms "$REPLAY_LINGER_MS" > /dev/null \
+        || { echo "-- 부하 도구를 못 띄웠다 : 멈춘다"; exit 1; }
     done
   else
     docker run -d --name "monimo-lag-loadgen-$SIGNAL" --network monimo-dev -v "$TEMPLATES:/templates" -v "$DIR:/out" \

@@ -25,6 +25,12 @@ spring:
     producer:
       # 브로커가 저장을 끝낸 뒤에만 성공으로 친다
       acks: all
+      # 묶음 압축 (#320). 압축은 레코드가 아니라 묶음 단위라 linger.ms 와 같이 본다.
+      # 토픽 compression.type 은 producer 그대로 둔다 : 다르면 브로커가 풀었다가 다시 압축한다
+      compression-type: ${MONIMO_COLLECTOR_COMPRESSION_TYPE:none}
+      properties:
+        # 묶음을 채우려고 기다리는 최대 ms. 묶음이 batch.size(16KB)만큼 차면 그 전에 보낸다. 3.x 기본 0 · 4.0 기본 5
+        linger.ms: ${MONIMO_COLLECTOR_LINGER_MS:0}
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
 
