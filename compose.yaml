@@ -70,7 +70,7 @@ services:
         done
         $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.traces  --partitions 1 --replication-factor 1 --config retention.ms=604800000
         $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.metrics --partitions 1 --replication-factor 1 --config retention.ms=604800000
-        $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.logs    --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.logs    --partitions 2 --replication-factor 1 --config retention.ms=604800000
         # raw.dlq 는 **맨 마지막에** 만든다 : kafka 헬스체크가 이 토픽이 목록에 보이는 것으로 "토픽 준비 끝" 을 판단한다
         $$T --bootstrap-server kafka:29092 --create --if-not-exists --topic raw.dlq     --partitions 1 --replication-factor 1 --config retention.ms=2592000000
         $$T --bootstrap-server kafka:29092 --list
@@ -322,8 +322,8 @@ services:
       MONIMO_INGESTER_FETCH_MIN_BYTES: ${INGESTER_FETCH_MIN_BYTES:-4MB}
       MONIMO_INGESTER_FETCH_MAX_WAIT: ${INGESTER_FETCH_MAX_WAIT:-500ms}
       MONIMO_INGESTER_MAX_PARTITION_FETCH_BYTES: ${INGESTER_MAX_PARTITION_FETCH_BYTES:-16777216}
-      # 리스너 하나의 컨슈머 수 (#306). 3 = raw.logs 파티션 수 (#312). 파티션 수를 넘기면 남는 것은 논다
-      MONIMO_INGESTER_CONCURRENCY: ${INGESTER_CONCURRENCY:-3}
+      # 리스너 하나의 컨슈머 수 (#306). 2 = raw.logs 파티션 수 (#324, 전에는 3 : #312). 파티션 수를 넘기면 남는 것은 논다
+      MONIMO_INGESTER_CONCURRENCY: ${INGESTER_CONCURRENCY:-2}
       # JVM 옵션 (#312). 한도를 걸 때 힙을 컨테이너 메모리의 비율로 잡는다 (예 : -XX:MaxRAMPercentage=75)
       JAVA_TOOL_OPTIONS: ${INGESTER_JAVA_TOOL_OPTIONS:-}
       # 에이전트 이름표(service.instance.id, #30). 트레이스는 이미지 ENV 가 끈다 (#213)

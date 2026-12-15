@@ -62,8 +62,8 @@ server:
 monimo:
   ingester:
     # 한 토픽을 동시에 읽는 컨슈머 수 (#306). 세 토픽에 같은 값을 쓴다. 파티션 수보다 크면 남는 컨슈머가 논다.
-    # 3 = 가장 많은 토픽(raw.logs)의 파티션 수 (#312, ADR #82). Ingester 를 여러 대 띄우면 「파티션 수 ÷ 대수」 로 줄인다
-    concurrency: ${MONIMO_INGESTER_CONCURRENCY:3}
+    # 2 = 가장 많은 토픽(raw.logs)의 파티션 수 (#324, 전에는 3 : #312, ADR #82). Ingester CPU 2코어와 같은 수다. Ingester 를 여러 대 띄우면 「파티션 수 ÷ 대수」 로 줄인다
+    concurrency: ${MONIMO_INGESTER_CONCURRENCY:2}
     retry:
       initial-interval: 2s
       multiplier: 2.0

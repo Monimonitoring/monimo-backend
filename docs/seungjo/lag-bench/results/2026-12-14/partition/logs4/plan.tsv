@@ -1,0 +1,13 @@
+B-logs4-traces1	10000	1	1	1
+B-logs4-traces1	12500	1	1	1
+B-logs4-traces1	15000	1	0	0
+B-logs4-traces1	15000	2	0	0
+B-logs4-traces1	15000	3	0	0
+B-logs4-traces1	12500	2	1	1
+B-logs4-traces1	12500	3	1	1
+B-logs4-traces2	10000	1	1	1
+B-logs4-traces2	12500	1	0	0
+B-logs4-traces2	12500	2	0	0
+B-logs4-traces2	12500	3	0	0
+B-logs4-traces2	10000	2	1	1
+B-logs4-traces2	10000	3	1	1
