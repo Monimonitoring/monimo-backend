@@ -1,0 +1,6 @@
+/monimo-dev-clickhouse-1 cpus=2000000000 mem=8589934592
+/monimo-dev-kafka-1 cpus=700000000 mem=2147483648
+ch2 시작 시 시스템 기록 818.14 KiB
+/monimo-dev-clickhouse-1 cpus=3000000000 mem=8589934592
+/monimo-dev-kafka-1 cpus=700000000 mem=2147483648
+ch3 시작 시 시스템 기록 100.34 MiB

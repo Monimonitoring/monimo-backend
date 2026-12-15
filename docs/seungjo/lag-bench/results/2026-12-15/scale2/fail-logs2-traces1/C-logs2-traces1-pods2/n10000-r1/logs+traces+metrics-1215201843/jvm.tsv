@@ -1,0 +1,71 @@
+step	instances	t	heap_bytes	container
+10000	10000	5	354939912.0	monimo-dev-ingester-1
+10000	10000	5	214970880.0	monimo-dev-ingester-2
+10000	10000	10	683818496.0	monimo-dev-ingester-1
+10000	10000	10	441463296.0	monimo-dev-ingester-2
+10000	10000	15	321040384.0	monimo-dev-ingester-1
+10000	10000	15	580923904.0	monimo-dev-ingester-2
+10000	10000	20	841024000.0	monimo-dev-ingester-1
+10000	10000	20	383791616.0	monimo-dev-ingester-2
+10000	10000	25	1298227712.0	monimo-dev-ingester-1
+10000	10000	25	272035840.0	monimo-dev-ingester-2
+10000	10000	30	590409544.0	monimo-dev-ingester-1
+10000	10000	30	521703936.0	monimo-dev-ingester-2
+10000	10000	35	906188800.0	monimo-dev-ingester-1
+10000	10000	35	191467520.0	monimo-dev-ingester-2
+10000	10000	40	1218700288.0	monimo-dev-ingester-1
+10000	10000	40	602533376.0	monimo-dev-ingester-2
+10000	10000	45	462759424.0	monimo-dev-ingester-1
+10000	10000	45	535473152.0	monimo-dev-ingester-2
+10000	10000	50	692443136.0	monimo-dev-ingester-1
+10000	10000	50	324753920.0	monimo-dev-ingester-2
+10000	10000	55	908471296.0	monimo-dev-ingester-1
+10000	10000	55	407611736.0	monimo-dev-ingester-2
+10000	10000	60	390721024.0	monimo-dev-ingester-1
+10000	10000	60	177994240.0	monimo-dev-ingester-2
+10000	10000	65	364571648.0	monimo-dev-ingester-1
+10000	10000	65		monimo-dev-ingester-2
+10000	10000	70	462108672.0	monimo-dev-ingester-1
+10000	10000	70		monimo-dev-ingester-2
+10000	10000	75	810259456.0	monimo-dev-ingester-1
+10000	10000	75		monimo-dev-ingester-2
+10000	10000	80	1174151168.0	monimo-dev-ingester-1
+10000	10000	80		monimo-dev-ingester-2
+10000	10000	85	1221366776.0	monimo-dev-ingester-1
+10000	10000	85		monimo-dev-ingester-2
+10000	10000	90	813496832.0	monimo-dev-ingester-1
+10000	10000	90		monimo-dev-ingester-2
+10000	10000	95	877491704.0	monimo-dev-ingester-1
+10000	10000	95		monimo-dev-ingester-2
+10000	10000	100	1034805760.0	monimo-dev-ingester-1
+10000	10000	100		monimo-dev-ingester-2
+10000	10000	105	1163808256.0	monimo-dev-ingester-1
+10000	10000	105		monimo-dev-ingester-2
+10000	10000	110	836737536.0	monimo-dev-ingester-1
+10000	10000	110		monimo-dev-ingester-2
+10000	10000	115	319970304.0	monimo-dev-ingester-1
+10000	10000	115		monimo-dev-ingester-2
+10000	10000	120	866399232.0	monimo-dev-ingester-1
+10000	10000	120		monimo-dev-ingester-2
+10000	10000	125	891841536.0	monimo-dev-ingester-1
+10000	10000	125		monimo-dev-ingester-2
+10000	10000	130	608450560.0	monimo-dev-ingester-1
+10000	10000	130		monimo-dev-ingester-2
+10000	10000	135	1332061184.0	monimo-dev-ingester-1
+10000	10000	135		monimo-dev-ingester-2
+10000	10000	140	1232989176.0	monimo-dev-ingester-1
+10000	10000	140		monimo-dev-ingester-2
+10000	10000	145	1171123200.0	monimo-dev-ingester-1
+10000	10000	145		monimo-dev-ingester-2
+10000	10000	150	737047040.0	monimo-dev-ingester-1
+10000	10000	150		monimo-dev-ingester-2
+10000	10000	155	1334774272.0	monimo-dev-ingester-1
+10000	10000	155		monimo-dev-ingester-2
+10000	10000	160	1132436480.0	monimo-dev-ingester-1
+10000	10000	160		monimo-dev-ingester-2
+10000	10000	165	870274376.0	monimo-dev-ingester-1
+10000	10000	165		monimo-dev-ingester-2
+10000	10000	170	880859136.0	monimo-dev-ingester-1
+10000	10000	170		monimo-dev-ingester-2
+10000	10000	175	504455680.0	monimo-dev-ingester-1
+10000	10000	175		monimo-dev-ingester-2

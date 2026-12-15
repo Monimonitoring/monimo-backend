@@ -1,0 +1,7 @@
+name	n	rep	topic	bytes	records	bytes_per_record
+C-logs2-traces1-pods2-warmup	5000	1	raw.logs	154135375	899992	171.3
+C-logs2-traces1-pods2-warmup	5000	1	raw.traces	105834572	153899	687.7
+C-logs2-traces1-pods2-warmup	5000	1	raw.metrics	61758861	16379	3770.6
+C-logs2-traces1-pods2	10000	1	raw.logs	230458098	1799987	128.0
+C-logs2-traces1-pods2	10000	1	raw.traces	161876131	307798	525.9
+C-logs2-traces1-pods2	10000	1	raw.metrics	97551013	32759	2977.8

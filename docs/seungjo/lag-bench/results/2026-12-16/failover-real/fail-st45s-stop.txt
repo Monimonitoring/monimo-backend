@@ -1,0 +1,2 @@
+06:00:52 ingester-2 stop
+monimo-dev-ingester-2
