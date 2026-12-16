@@ -27,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap
 // 덤프 설정 (application.yml monimo.thread-dump). timeout = 마지막 장 뒤 Extension 결과가 오기까지의 여유
 @ConfigurationProperties("monimo.thread-dump")
 data class ThreadDumpProperties(
-    val timeout: Duration = Duration.ofSeconds(5),
+    val timeout: Duration = Duration.ofSeconds(24),
 )
 
 // 스레드 덤프 요청 · 목록 · 상세 (API 명세 15 · 16 · 17). 요청 한 번에 여러 장(묶음)을 떠서 장마다 CH 한 줄로 남긴다.
