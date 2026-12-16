@@ -81,18 +81,18 @@ class AutoDumpLauncherTest : BehaviorSpec({
         val config = EvaluationConfig()
         fun props(timeout: Duration) = EvaluationProperties(threadDump = EvaluationProperties.ThreadDump(requestTimeout = timeout))
 
-        When("한도가 API server 최악(13초) 이하이면") {
+        When("한도가 API server 최악(32초) 이하이면") {
             Then("빈을 만들지 않는다 — API server 는 저장했는데 여기서 실패로 남는 일을 막는다") {
                 shouldThrow<IllegalArgumentException> {
                     config.threadDumpClient(props(Duration.ofSeconds(8)), "token", jacksonObjectMapper())
                 }.message!! shouldContain "upstream-worst"
                 shouldThrow<IllegalArgumentException> {
-                    config.threadDumpClient(props(Duration.ofSeconds(13)), "token", jacksonObjectMapper())
+                    config.threadDumpClient(props(Duration.ofSeconds(32)), "token", jacksonObjectMapper())
                 }
             }
         }
 
-        When("기본값(16초)이면") {
+        When("기본값(40초)이면") {
             Then("통과한다") {
                 config.threadDumpClient(EvaluationProperties(), "token", jacksonObjectMapper())
             }
