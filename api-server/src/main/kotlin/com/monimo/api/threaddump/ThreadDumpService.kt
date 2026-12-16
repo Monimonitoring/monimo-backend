@@ -28,6 +28,8 @@ import java.util.concurrent.ConcurrentHashMap
 @ConfigurationProperties("monimo.thread-dump")
 data class ThreadDumpProperties(
     val timeout: Duration = Duration.ofSeconds(24),
+    // 사람이 같은 파드에 덤프를 다시 뜰 수 있기까지. 0 이면 막지 않는다
+    val manualCooldown: Duration = Duration.ofSeconds(60),
 )
 
 // 스레드 덤프 요청 · 목록 · 상세 (API 명세 15 · 16 · 17). 요청 한 번에 여러 장(묶음)을 떠서 장마다 CH 한 줄로 남긴다.
@@ -50,6 +52,7 @@ class ThreadDumpService(
         val agent = findAgent(agentUuid)
         if (!inFlight.add(agent.agentKey)) throw ApiException(ErrorCode.THREAD_DUMP_IN_PROGRESS)
         try {
+            checkManualCooldown(agent)
             return response(dump(agent, requestedBy, plan), agent.agentUuid)
         } finally {
             inFlight.remove(agent.agentKey)
@@ -83,6 +86,20 @@ class ThreadDumpService(
         skipped = true, agentKey = agent.agentKey, serviceName = agent.serviceName,
         batchUuid = null, dumpUuid = null, threadCount = null, dumpCount = null, lastDumpAt = lastDumpAtMs?.let(NanoTime::formatMillis),
     )
+
+    // 자동 덤프도 센다 — 직전에 경보로 뜬 덤프가 있으면 사람은 그것을 보면 된다.
+    // 과부하 파드는 묶음 한 번에 앱이 합쳐 2 ~ 8초 멈춰(로컬 실측), 60초면 멈춰 있는 시간이 4 ~ 12% 안이다
+    private fun checkManualCooldown(agent: AgentRow) {
+        val cooldown = props.manualCooldown
+        if (cooldown.isZero) return
+        val now = Instant.now().toEpochMilli()
+        val last = dumps.findLatestRequestedAtMs(agent.agentKey, now - cooldown.toMillis()) ?: return
+        val waitSec = (last + cooldown.toMillis() - now + 999) / 1000
+        throw ApiException(
+            ErrorCode.TOO_MANY_REQUESTS,
+            "같은 파드는 ${cooldown.seconds}초에 한 번만 덤프를 뜰 수 있습니다. ${waitSec}초 뒤에 다시 요청하세요 — 직전 덤프는 덤프 목록에 있습니다.",
+        )
+    }
 
     private fun findAgent(agentUuid: UUID): AgentRow =
         agents.findOne(agentUuid) ?: throw ApiException(ErrorCode.NOT_FOUND, "파드를 찾을 수 없습니다.")
