@@ -203,11 +203,12 @@ class ThreadDumpService(
         val log: Logger = LoggerFactory.getLogger(ThreadDumpService::class.java)
         const val DEFAULT_COUNT = 3
         const val DEFAULT_INTERVAL_MS = 3_000L
-        const val MAX_COUNT = 5
+        // 4 · 5장은 더 잡는 것 없이 과부하 파드를 한 묶음에 8 ~ 10초 멈췄다 (로컬 조합 측정)
+        const val MAX_COUNT = 3
         const val MIN_INTERVAL_MS = 1_000L
         const val MAX_INTERVAL_MS = 10_000L
-        // 묶음 길이 상한. 여기에 회신 여유(5초) · 응답 여유(2초)를 더해도 Collector max-dump-timeout(30초) 안이다
-        const val MAX_SPAN_MS = 20_000L
+        // 묶음 길이 상한. 회신 여유(24초)를 더해도 Collector max-dump-timeout(30초) 안이다 — 넘으면 Collector 가 잘라 회신 여유가 준다
+        const val MAX_SPAN_MS = 6_000L
         const val AUTO_REQUESTED_BY = "detector"
         // 경보 지표 이름 (alert_rules.metric_kind)
         val SINGLE_SHEET_KINDS = setOf("HEAP", "GC_TIME")
