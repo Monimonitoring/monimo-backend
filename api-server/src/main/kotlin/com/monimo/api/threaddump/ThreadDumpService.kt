@@ -56,7 +56,7 @@ class ThreadDumpService(
         }
     }
 
-    // Detector 가 경보 때 부르는 자동 덤프 (#164). 경보 종류와 상관없이 기본 묶음 하나.
+    // Detector 가 경보 때 부르는 자동 덤프 (#164). CPU 는 기본 묶음, HEAP · GC 는 한 장(autoPlan).
     // 파드당 쿨다운 안에 한 번만 — CH 의 최근 덤프가 인스턴스가 여럿이거나 재시작된 뒤를 막는다.
     // 사람이 뜬 덤프는 세지 않는다 — 그 뒤에 일이 났을 수 있어 경보 순간의 모습이 따로 필요하다
     fun autoRequest(agentUuid: UUID, requestedBy: String?, alertEventUuid: UUID?, alertKind: String?): AutoThreadDumpResponse {
@@ -66,7 +66,8 @@ class ThreadDumpService(
             val by = requestedBy?.takeIf { it.isNotBlank() } ?: AUTO_REQUESTED_BY
             val since = Instant.now().minus(AUTO_COOLDOWN).toEpochMilli()
             dumps.findLatestRequestedAtMs(agent.agentKey, by, since)?.let { return skipped(agent, it) }
-            val rows = dump(agent, by, plan(DEFAULT_COUNT, DEFAULT_INTERVAL_MS), alertEventUuid, alertKind?.takeIf { it.isNotBlank() })
+            val kind = alertKind?.takeIf { it.isNotBlank() }
+            val rows = dump(agent, by, autoPlan(kind), alertEventUuid, kind)
             val first = rows.first()
             return AutoThreadDumpResponse(
                 skipped = false, agentKey = first.agentKey, serviceName = first.serviceName,
@@ -85,6 +86,10 @@ class ThreadDumpService(
 
     private fun findAgent(agentUuid: UUID): AgentRow =
         agents.findOne(agentUuid) ?: throw ApiException(ErrorCode.NOT_FOUND, "파드를 찾을 수 없습니다.")
+
+    // HEAP · GC 압박 중에는 장마다 정지가 길어져(로컬 과부하에서 최대 5.6초) 세 장이 회신 여유를 넘기고 덤프를 잃는다
+    private fun autoPlan(alertKind: String?): DumpPlan =
+        if (alertKind in SINGLE_SHEET_KINDS) plan(1, DEFAULT_INTERVAL_MS) else plan(DEFAULT_COUNT, DEFAULT_INTERVAL_MS)
 
     private fun plan(count: Int, intervalMs: Long): DumpPlan {
         if (count !in 1..MAX_COUNT || intervalMs !in MIN_INTERVAL_MS..MAX_INTERVAL_MS || intervalMs * (count - 1) > MAX_SPAN_MS) {
@@ -204,6 +209,8 @@ class ThreadDumpService(
         // 묶음 길이 상한. 여기에 회신 여유(5초) · 응답 여유(2초)를 더해도 Collector max-dump-timeout(30초) 안이다
         const val MAX_SPAN_MS = 20_000L
         const val AUTO_REQUESTED_BY = "detector"
+        // 경보 지표 이름 (alert_rules.metric_kind)
+        val SINGLE_SHEET_KINDS = setOf("HEAP", "GC_TIME")
         // 경보는 사건마다 한 번 뜨지만 CPU · HEAP · GC 가 같은 파드에서 같이 뜨면 덤프 셋이 연달아 간다. 그것을 하나로
         val AUTO_COOLDOWN: Duration = Duration.ofMinutes(5)
     }
