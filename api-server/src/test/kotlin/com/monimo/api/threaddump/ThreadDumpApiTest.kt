@@ -85,7 +85,8 @@ class ThreadDumpTestConfig {
 // 스레드 덤프 3개 문 + 자동 덤프 내부 문을 실제 HTTP 로 돈다. Collector 는 가짜 2대, PG · ClickHouse 는 Testcontainers. 서비스 이름 접두 td-
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = ["monimo.internal-token=test-internal-token"],
+    // 같은 파드에 여러 번 뜨는 시험이 많아 수동 덤프 쿨다운을 끈다. 쿨다운은 ThreadDumpCooldownApiTest 에서
+    properties = ["monimo.internal-token=test-internal-token", "monimo.thread-dump.manual-cooldown=0s"],
 )
 @Import(TestInfraConfig::class, ThreadDumpTestConfig::class)
 class ThreadDumpApiTest(
