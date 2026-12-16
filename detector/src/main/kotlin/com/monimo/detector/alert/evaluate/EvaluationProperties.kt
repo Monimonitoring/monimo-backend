@@ -32,9 +32,10 @@ data class EvaluationProperties(
         // 8초를 더 둔다 : API server 는 Collector 를 기다리는 앞뒤(파드 찾기 · CH 저장)에도 시간을 써 로컬 과부하에서 계산보다 6초 더 걸렸다.
         // 덤프 스레드에서 부르므로 길어도 평가 주기는 밀리지 않는다 (AutoDumpLauncher)
         val requestTimeout: Duration = Duration.ofSeconds(40),
-        // 덤프 스레드 수. 1 이면 같은 때 발화한 파드들의 덤프가 차례로 떠서 뒤 파드는 그만큼 늦게 뜬다
-        val threads: Int = 1,
-        // 덤프 스레드가 바쁠 때 기다리는 칸. 차면 그 덤프만 건너뛴다
+        // 덤프 스레드 수. 같은 때 발화한 파드들의 덤프를 이만큼 같이 뜬다. 파드 넷이 같이 발화한 로컬 측정에서
+        // 1 이면 경보 뒤 덤프 시작까지 최대 30초, 2 면 약 10초(시뮬레이션). 파드가 늘면 파드 수 ÷ 2 쯤으로 올린다
+        val threads: Int = 2,
+        // 덤프 스레드가 바쁠 때 기다리는 칸. 차면 그 덤프만 건너뛴다. 스레드 2 면 파드 수만큼이면 넘치지 않았다(시뮬레이션)
         val queueCapacity: Int = 16,
     )
 
