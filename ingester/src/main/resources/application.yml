@@ -36,6 +36,10 @@ spring:
         # 파티션 하나에서 한 번에 받는 최대 바이트. 로그 레코드가 약 2KB 라 Kafka 기본 1MiB 면 한 번에 약 450개가 상한이라
         # max-poll-records 를 채우지 못한다. 16MiB 면 약 7,000개
         max.partition.fetch.bytes: ${MONIMO_INGESTER_MAX_PARTITION_FETCH_BYTES:16777216}
+        # 갑자기 죽은 Ingester 의 파티션을 다른 Ingester 에 넘기기까지 Kafka 가 기다리는 시간. Kafka 기본 45초.
+        # 45초면 Ingester 2대 중 1대가 죽었을 때 logs 가 약 48초 멈춰 랙 p95 가 41.6초였고, 10초면 약 12초 멈춤 · p95 4.9초였다
+        # (Ingester 1.5코어 · ClickHouse 2코어 · 쇼핑몰 서버 10,000대, 재측정 6단계). 대신 10초 넘게 응답이 없으면 살아 있어도 몫을 넘긴다
+        session.timeout.ms: ${MONIMO_INGESTER_SESSION_TIMEOUT_MS:10000}
     # poll 한 번에 받은 레코드를 통째로 리스너에 넘기고(type: batch), 커밋은 리스너가 직접 한다(ack-mode: MANUAL) (#292).
     #
     # #187 에서는 레코드마다 커밋했다(RECORD). 죽었을 때 다시 들어가는 양을 1 레코드로 줄이려는 것이었고,

@@ -1,0 +1,2 @@
+/monimo-dev-clickhouse-1 cpus=1300000000 mem=5368709120
+/monimo-dev-kafka-1 cpus=500000000 mem=2147483648

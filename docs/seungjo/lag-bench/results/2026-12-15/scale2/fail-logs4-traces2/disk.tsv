@@ -1,0 +1,5 @@
+time	where	mac_free_gb	docker_free_gb
+20:22:13	start	223	305
+20:22:32	C-logs4-traces2-pods2-start	223	305
+20:25:56	C-logs4-traces2-pods2-warmup-n5000-r1	224	305
+20:29:19	C-logs4-traces2-pods2-n10000-r1	223	305

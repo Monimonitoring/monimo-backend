@@ -157,6 +157,8 @@ climb() {
   local name=$1 lp=$2 tp=$3 pods=$4; shift 4
   local conc=$(( (lp > tp ? lp : tp) ))
   conc=$(( (conc + pods - 1) / pods )) # 대마다 맡을 파티션 수 (올림)
+  # CONC 를 주면 그 값을 쓴다 (재측정 6단계 : logs 2 · traces 1 을 2대로 나누면 올림이 1 이라 대마다 2코어 중 하나만 쓴다)
+  conc=${CONC:-$conc}
   docker rm -f monimo-dev-ingester-2 > /dev/null 2>&1
   docker stop monimo-dev-ingester-1 > /dev/null
   recreate raw.logs "$lp" "$RETENTION_MS"
@@ -166,13 +168,18 @@ climb() {
   ingesters_up "$pods" "$conc"
   disk_guard "$name-start"
   echo "== $name : logs $lp · traces $tp · metrics 1 · Ingester $pods 대 · concurrency $conc · 한도 CPU $CPUS · 메모리 $MEM"
-  local prev="" bounded=0 all logs
+  # WARMUP 을 주면 그 인스턴스 수로 한 단계를 먼저 넣고 버린다 (재측정 6단계 : 막 뜬 JVM 은 첫 단계를 크게 못 버텼다)
+  [ -n "${WARMUP:-}" ] && step "$name-warmup" "$WARMUP" 1 > /dev/null
+  local prev="" bounded=0 all logs reps
+  reps=$(seq 2 "$REPS" 2> /dev/null); [ "$REPS" -ge 2 ] || reps="" # 맥의 seq 2 1 은 「2 1」을 낸다
   for n in "$@"; do
     read -r all logs <<< "$(step "$name" "$n" 1 | tail -1)"
-    if [ "$all" -eq 0 ] && [ "$bounded" -eq 0 ]; then
+    if [ "$all" -eq 0 ]; then
+      for i in $reps; do step "$name" "$n" "$i" > /dev/null; done
+      [ "$bounded" -eq 0 ] && [ -n "$prev" ] && for i in $reps; do step "$name" "$prev" "$i" > /dev/null; done
       bounded=1
-      for i in $(seq 2 "$REPS"); do step "$name" "$n" "$i" > /dev/null; done
-      [ -n "$prev" ] && for i in $(seq 2 "$REPS"); do step "$name" "$prev" "$i" > /dev/null; done
+      # MAJORITY=1 이면 logs 를 1회차 하나가 아니라 반복의 과반으로 본다 (첫 회차 하나로 오르기를 멈추지 않게)
+      [ "${MAJORITY:-0}" = 1 ] && logs=$(awk -F'\t' -v a="$name" -v b="$n" '$1==a && $2==b {s+=$5; c++} END {print (s*2>c) ? 1 : 0}' "$OUT/plan.tsv")
     fi
     [ "$logs" -eq 0 ] && break
     prev=$n
@@ -239,7 +246,8 @@ TP=${B_TRACES_PICK:-$TP}
 if [[ " $PHASES " == *" C "* ]]; then
   top=$((LB * 2)); [ "$top" -gt 30000 ] && top=30000
   # shellcheck disable=SC2046
-  climb "C-logs$LP-traces$TP-pods2" "$LP" "$TP" 2 $(steps_from "$LB" "$top")
+  # C_STEPS 를 주면 그 단계만 오른다 (재측정 6단계 : 목표 위 단계만 · 장애 시험은 한 단계만)
+  climb "C-logs$LP-traces$TP-pods2" "$LP" "$TP" 2 ${C_STEPS:-$(steps_from "$LB" "$top")}
   read -r all _ <<< "$(limits "C-logs$LP-traces$TP-pods2")"
   echo "== C : Ingester 두 대 · 세 신호 한계 $all (한 대 $LB)" | tee -a "$OUT/choice.txt"
 fi

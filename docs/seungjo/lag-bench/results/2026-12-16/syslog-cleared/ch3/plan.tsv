@@ -1,0 +1,8 @@
+C-logs2-traces1-pods2-warmup	5000	1	1	1
+C-logs2-traces1-pods2	12500	1	1	1
+C-logs2-traces1-pods2	15000	1	1	1
+C-logs2-traces1-pods2	17500	1	0	1
+C-logs2-traces1-pods2	17500	2	0	0
+C-logs2-traces1-pods2	17500	3	0	0
+C-logs2-traces1-pods2	15000	2	1	1
+C-logs2-traces1-pods2	15000	3	1	1
