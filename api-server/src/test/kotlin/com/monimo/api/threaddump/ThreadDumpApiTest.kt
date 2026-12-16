@@ -215,7 +215,7 @@ class ThreadDumpApiTest(
                 data["dump"].asText().startsWith("\"main\" #1") shouldBe true
             }
 
-            Then("두 대 모두에게 내부 토큰과 기본 묶음(3장 · 3초 · 회신 여유 5초)을 보냈다") {
+            Then("두 대 모두에게 내부 토큰과 기본 묶음(3장 · 3초 · 회신 여유 24초)을 보냈다") {
                 fakes.receivedCount shouldBe 2
                 val sent = fakes.b.received.first()
                 sent.token shouldBe tokenProps.internalToken
@@ -224,7 +224,7 @@ class ThreadDumpApiTest(
                 body["instance"].asText() shouldBe "td-order-pod-1"
                 body["count"].asInt() shouldBe 3
                 body["interval_ms"].asLong() shouldBe 3000
-                body["timeout_ms"].asLong() shouldBe 5000
+                body["timeout_ms"].asLong() shouldBe 24000
             }
         }
 
@@ -303,9 +303,9 @@ class ThreadDumpApiTest(
             }
         }
 
-        When("묶음 길이가 20초를 넘게 부르면") {
+        When("묶음 길이가 6초를 넘게 부르면") {
             fakes.reset()
-            val response = request(admin, body = mapOf("count" to 5, "interval_ms" to 6000))
+            val response = request(admin, body = mapOf("count" to 3, "interval_ms" to 4000))
 
             Then("400 이고 Collector 를 부르지 않는다") {
                 response.statusCode.value() shouldBe 400
