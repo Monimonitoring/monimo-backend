@@ -171,12 +171,12 @@ class ThreadDumpApiTest(
 
     val alertEventUuid = UUID.randomUUID()
 
-    fun autoRequest(uuid: UUID = autoPodUuid, token: String? = "test-internal-token", requestedBy: String? = null): ResponseEntity<String> {
+    fun autoRequest(uuid: UUID = autoPodUuid, token: String? = "test-internal-token", requestedBy: String? = null, alertKind: String = "CPU"): ResponseEntity<String> {
         val headers = HttpHeaders().apply {
             contentType = MediaType.APPLICATION_JSON
             token?.let { set("X-Internal-Token", it) }
         }
-        val body = mapOf("agent_uuid" to uuid.toString(), "requested_by" to requestedBy, "alert_event_uuid" to alertEventUuid.toString(), "alert_kind" to "CPU")
+        val body = mapOf("agent_uuid" to uuid.toString(), "requested_by" to requestedBy, "alert_event_uuid" to alertEventUuid.toString(), "alert_kind" to alertKind)
         return plain.exchange(rest.rootUri + "/api/v1/internal/thread-dumps", HttpMethod.POST, HttpEntity(objectMapper.writeValueAsString(body), headers), String::class.java)
     }
 
@@ -440,6 +440,23 @@ class ThreadDumpApiTest(
             Then("다시 뜬다") {
                 data["skipped"].asBoolean() shouldBe false
                 fakes.receivedCount shouldBe 2
+            }
+        }
+
+        When("HEAP 경보로 부르면") {
+            val heapPodUuid = pod("td-order-pod-heap")
+            fakes.reset()
+            fakes.a.status = 200
+            fakes.a.body = extensionBatch(9)
+            val data = json(autoRequest(uuid = heapPodUuid, alertKind = "HEAP"))["data"]
+
+            Then("한 장만 떠 달라고 보내고 한 장 묶음으로 저장한다") {
+                objectMapper.readTree(fakes.a.received.first().body)["count"].asInt() shouldBe 1
+                data["skipped"].asBoolean() shouldBe false
+                data["dump_count"].asInt() shouldBe 1
+                val saved = json(call(HttpMethod.GET, "/api/v1/thread-dumps/${data["batch_uuid"].asText()}", viewer))["data"]
+                saved["requested_count"].asInt() shouldBe 1
+                saved["alert_kind"].asText() shouldBe "HEAP"
             }
         }
 
