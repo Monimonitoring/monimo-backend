@@ -55,6 +55,29 @@ class AutoDumpLauncherTest : BehaviorSpec({
         }
     }
 
+    Given("기본 설정, 덤프 문이 풀어 줄 때까지 응답하지 않는다") {
+        val release = CountDownLatch(1)
+        val bothStarted = CountDownLatch(2)
+        val client = ThreadDumpClient { _, _ ->
+            bothStarted.countDown()
+            release.await(10, TimeUnit.SECONDS)
+            AutoDumpResult(skipped = false, dumpUuid = null)
+        }
+        val props = EvaluationProperties().threadDump
+        val launcher = AutoDumpLauncher(client, AutoDumpLauncher.executor(props.threads, props.queueCapacity))
+
+        When("두 파드의 발화를 같이 맡기면") {
+            launcher.launch(pod, "pod-1", cause)
+            launcher.launch(UUID.randomUUID(), "pod-2", cause)
+
+            Then("앞 덤프가 끝나기를 기다리지 않고 둘 다 뜨기 시작한다 — 같이 발화한 파드의 덤프가 차례로 밀리지 않는다") {
+                bothStarted.await(5, TimeUnit.SECONDS) shouldBe true
+                release.countDown()
+                launcher.close()
+            }
+        }
+    }
+
     Given("덤프 문이 실패한다") {
         val calls = AtomicInteger()
         val done = CountDownLatch(2)
@@ -81,18 +104,18 @@ class AutoDumpLauncherTest : BehaviorSpec({
         val config = EvaluationConfig()
         fun props(timeout: Duration) = EvaluationProperties(threadDump = EvaluationProperties.ThreadDump(requestTimeout = timeout))
 
-        When("한도가 API server 최악(13초) 이하이면") {
+        When("한도가 API server 최악(32초) 이하이면") {
             Then("빈을 만들지 않는다 — API server 는 저장했는데 여기서 실패로 남는 일을 막는다") {
                 shouldThrow<IllegalArgumentException> {
                     config.threadDumpClient(props(Duration.ofSeconds(8)), "token", jacksonObjectMapper())
                 }.message!! shouldContain "upstream-worst"
                 shouldThrow<IllegalArgumentException> {
-                    config.threadDumpClient(props(Duration.ofSeconds(13)), "token", jacksonObjectMapper())
+                    config.threadDumpClient(props(Duration.ofSeconds(32)), "token", jacksonObjectMapper())
                 }
             }
         }
 
-        When("기본값(16초)이면") {
+        When("기본값(40초)이면") {
             Then("통과한다") {
                 config.threadDumpClient(EvaluationProperties(), "token", jacksonObjectMapper())
             }

@@ -1,6 +1,7 @@
 package com.monimo.api.threaddump
 
 import com.monimo.api.common.security.InternalTokenProperties
+import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -72,22 +73,27 @@ class HttpCollectorClient(
             .header("X-Internal-Token", internalToken)
             .POST(HttpRequest.BodyPublishers.ofString(body))
             .build()
-        val response = try {
-            client.send(request, HttpResponse.BodyHandlers.ofString())
+        val started = System.nanoTime()
+        val outcome = try {
+            val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+            when (response.statusCode()) {
+                200 -> DumpOutcome.Dumped(response.body())
+                503 -> DumpOutcome.NotReachable
+                504 -> DumpOutcome.Timeout
+                else -> DumpOutcome.Failed("$url: HTTP ${response.statusCode()}")
+            }
         } catch (e: Exception) {
-            return DumpOutcome.Failed("$url: ${e.javaClass.simpleName}")
+            DumpOutcome.Failed("$url: ${e.javaClass.simpleName}")
         }
-        return when (response.statusCode()) {
-            200 -> DumpOutcome.Dumped(response.body())
-            503 -> DumpOutcome.NotReachable
-            504 -> DumpOutcome.Timeout
-            else -> DumpOutcome.Failed("$url: HTTP ${response.statusCode()}")
-        }
+        // Collector 는 시간 초과(504)를 wait 에 맞춰 답하므로 그 줄의 ms − wait_ms 가 답을 들고 오는 길이다. 응답 여유(2초)가 모자란지 이것으로 본다
+        log.info("Collector 덤프 답 url={} 결과={} ms={} wait_ms={}", url, outcome.javaClass.simpleName, (System.nanoTime() - started) / 1_000_000, wait.toMillis())
+        return outcome
     }
 
     private fun quote(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
     private companion object {
+        val log = LoggerFactory.getLogger(HttpCollectorClient::class.java)
         const val PATH = "/internal/thread-dump"
     }
 }

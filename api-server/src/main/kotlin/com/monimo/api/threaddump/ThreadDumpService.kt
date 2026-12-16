@@ -27,7 +27,9 @@ import java.util.concurrent.ConcurrentHashMap
 // 덤프 설정 (application.yml monimo.thread-dump). timeout = 마지막 장 뒤 Extension 결과가 오기까지의 여유
 @ConfigurationProperties("monimo.thread-dump")
 data class ThreadDumpProperties(
-    val timeout: Duration = Duration.ofSeconds(5),
+    val timeout: Duration = Duration.ofSeconds(24),
+    // 사람이 같은 파드에 덤프를 다시 뜰 수 있기까지. 0 이면 막지 않는다
+    val manualCooldown: Duration = Duration.ofSeconds(60),
 )
 
 // 스레드 덤프 요청 · 목록 · 상세 (API 명세 15 · 16 · 17). 요청 한 번에 여러 장(묶음)을 떠서 장마다 CH 한 줄로 남긴다.
@@ -50,6 +52,7 @@ class ThreadDumpService(
         val agent = findAgent(agentUuid)
         if (!inFlight.add(agent.agentKey)) throw ApiException(ErrorCode.THREAD_DUMP_IN_PROGRESS)
         try {
+            checkManualCooldown(agent)
             return response(dump(agent, requestedBy, plan), agent.agentUuid)
         } finally {
             inFlight.remove(agent.agentKey)
@@ -83,6 +86,20 @@ class ThreadDumpService(
         skipped = true, agentKey = agent.agentKey, serviceName = agent.serviceName,
         batchUuid = null, dumpUuid = null, threadCount = null, dumpCount = null, lastDumpAt = lastDumpAtMs?.let(NanoTime::formatMillis),
     )
+
+    // 자동 덤프도 센다 — 직전에 경보로 뜬 덤프가 있으면 사람은 그것을 보면 된다.
+    // 과부하 파드는 묶음 한 번에 앱이 합쳐 2 ~ 8초 멈춰(로컬 실측), 60초면 멈춰 있는 시간이 4 ~ 12% 안이다
+    private fun checkManualCooldown(agent: AgentRow) {
+        val cooldown = props.manualCooldown
+        if (cooldown.isZero) return
+        val now = Instant.now().toEpochMilli()
+        val last = dumps.findLatestRequestedAtMs(agent.agentKey, now - cooldown.toMillis()) ?: return
+        val waitSec = (last + cooldown.toMillis() - now + 999) / 1000
+        throw ApiException(
+            ErrorCode.TOO_MANY_REQUESTS,
+            "같은 파드는 ${cooldown.seconds}초에 한 번만 덤프를 뜰 수 있습니다. ${waitSec}초 뒤에 다시 요청하세요 — 직전 덤프는 덤프 목록에 있습니다.",
+        )
+    }
 
     private fun findAgent(agentUuid: UUID): AgentRow =
         agents.findOne(agentUuid) ?: throw ApiException(ErrorCode.NOT_FOUND, "파드를 찾을 수 없습니다.")
@@ -203,11 +220,12 @@ class ThreadDumpService(
         val log: Logger = LoggerFactory.getLogger(ThreadDumpService::class.java)
         const val DEFAULT_COUNT = 3
         const val DEFAULT_INTERVAL_MS = 3_000L
-        const val MAX_COUNT = 5
+        // 4 · 5장은 더 잡는 것 없이 과부하 파드를 한 묶음에 8 ~ 10초 멈췄다 (로컬 조합 측정)
+        const val MAX_COUNT = 3
         const val MIN_INTERVAL_MS = 1_000L
         const val MAX_INTERVAL_MS = 10_000L
-        // 묶음 길이 상한. 여기에 회신 여유(5초) · 응답 여유(2초)를 더해도 Collector max-dump-timeout(30초) 안이다
-        const val MAX_SPAN_MS = 20_000L
+        // 묶음 길이 상한. 회신 여유(24초)를 더해도 Collector max-dump-timeout(30초) 안이다 — 넘으면 Collector 가 잘라 회신 여유가 준다
+        const val MAX_SPAN_MS = 6_000L
         const val AUTO_REQUESTED_BY = "detector"
         // 경보 지표 이름 (alert_rules.metric_kind)
         val SINGLE_SHEET_KINDS = setOf("HEAP", "GC_TIME")

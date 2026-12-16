@@ -51,9 +51,12 @@ monimo:
   # 카나리 신선도 기준(초). 가장 최근 카나리가 이보다 오래됐으면 canary/freshness 가 fresh=false 로 답하고 Watchdog 이 알린다
   canary:
     threshold-sec: ${MONIMO_CANARY_THRESHOLD_SEC:180}
-  # 스레드 덤프 묶음에서 마지막 장 뒤 Extension 결과가 오기까지의 여유. 덤프 한 장은 1초 안이다(부하 중 정지 최대 0.7초, #260)
+  # 스레드 덤프 묶음에서 마지막 장 뒤 Extension 결과가 오기까지의 여유. 과부하 파드는 덤프가 늦게 끝나
+  # 5초면 절반 가까이 버려졌다(로컬 실측 : 늦게 온 결과를 받으려면 최대 22.4초). 결과가 오는 대로 끝나므로 평소 덤프는 느려지지 않는다
   thread-dump:
-    timeout: ${MONIMO_THREAD_DUMP_TIMEOUT:5s}
+    timeout: ${MONIMO_THREAD_DUMP_TIMEOUT:24s}
+    # 사람이 같은 파드에 덤프를 다시 뜰 수 있기까지. 그 파드의 모든 덤프(자동 포함)를 센다
+    manual-cooldown: ${MONIMO_THREAD_DUMP_MANUAL_COOLDOWN:60s}
   # 스레드 덤프 팬아웃(#124)이 부르는 Collector 전부. 쉼표로 나눈다. 1a 는 한 대, K8s 는 헤드리스 Service 의 파드 주소들 (배포 파트와 맞춘다)
   collector:
     urls: ${MONIMO_COLLECTOR_URLS:http://localhost:8081}
