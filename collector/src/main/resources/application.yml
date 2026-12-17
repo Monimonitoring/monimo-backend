@@ -25,12 +25,18 @@ spring:
     producer:
       # 브로커가 저장을 끝낸 뒤에만 성공으로 친다
       acks: all
-      # 묶음 압축 (#320). 압축은 레코드가 아니라 묶음 단위라 linger.ms 와 같이 본다.
+      # 묶음 압축 (#320 · #332). 압축은 레코드가 아니라 묶음 단위라 linger.ms 와 같이 본다.
       # 토픽 compression.type 은 producer 그대로 둔다 : 다르면 브로커가 풀었다가 다시 압축한다
-      compression-type: ${MONIMO_COLLECTOR_COMPRESSION_TYPE:none}
+      # zstd 는 쇼핑몰 서버 500대에서 레코드 1건당 Kafka 바이트를 3,087 → 548 ~ 560 (linger.ms 20) 으로 줄였고 Collector CPU 는 none 과 같았다 (재측정 7단계)
+      compression-type: ${MONIMO_COLLECTOR_COMPRESSION_TYPE:zstd}
       properties:
-        # 묶음을 채우려고 기다리는 최대 ms. 묶음이 batch.size(16KB)만큼 차면 그 전에 보낸다. 3.x 기본 0 · 4.0 기본 5
-        linger.ms: ${MONIMO_COLLECTOR_LINGER_MS:0}
+        # 묶음을 채우려고 기다리는 최대 ms. 묶음이 batch.size 만큼 차면 그 전에 보낸다. Kafka 3.x 기본 0 · 4.0 기본 5
+        # 20 (#332) : zstd 에서 0 · 5 · 20ms 가 1,272 · 789 · 548바이트. 50 ~ 200ms 는 묶음이 약 16ms 만에 batch.size 까지 차서
+        # 실제 대기(약 16ms) · 바이트(약 580) 가 20ms 와 같았다. 늘어나는 지연은 Ingester fetch-max-wait(500ms) 에 비해 작다
+        linger.ms: ${MONIMO_COLLECTOR_LINGER_MS:20}
+        # 파티션 하나로 가는 묶음의 최대 바이트. Kafka 기본 16384 (16KB). 몰릴 때 묶음이 이만큼 차면 linger.ms 를 기다리지 않고 보낸다
+        # 64KB 는 20ms 에서 바이트가 약 5% 더 줄었을 뿐이라 기본값 그대로 (#332). 쇼핑몰 서버 10,000대에서는 못 쟀다
+        batch.size: ${MONIMO_COLLECTOR_BATCH_SIZE:16384}
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
 
