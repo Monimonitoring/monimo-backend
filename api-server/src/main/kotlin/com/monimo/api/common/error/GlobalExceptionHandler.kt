@@ -25,6 +25,13 @@ class GlobalExceptionHandler : ResponseEntityExceptionHandler() {
     fun handleApiException(ex: ApiException): ResponseEntity<ErrorResponse> =
         respond(ex.errorCode, ex.message ?: ex.errorCode.defaultMessage)
 
+    // ClickHouse 읽는 양 상한 초과 (#289)
+    @ExceptionHandler(QueryTooLargeException::class)
+    fun handleQueryTooLarge(ex: QueryTooLargeException): ResponseEntity<ErrorResponse> {
+        log.info("읽는 양 상한 초과 : {}", ex.message)
+        return respond(ErrorCode.QUERY_TOO_LARGE, ErrorCode.QUERY_TOO_LARGE.defaultMessage)
+    }
+
     // ClickHouse · PostgreSQL 연결 실패 · 시간 초과
     @ExceptionHandler(DataAccessResourceFailureException::class, TransientDataAccessException::class)
     fun handleUpstreamUnavailable(ex: Exception): ResponseEntity<ErrorResponse> {
