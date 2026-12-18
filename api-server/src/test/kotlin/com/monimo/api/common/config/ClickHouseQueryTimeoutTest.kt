@@ -15,10 +15,12 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import java.time.Instant
 
 // application.yml 의 ClickHouse 시간 상한이 실제로 쿼리를 끊고, 503 으로 가는 QueryTimeoutException 이 되는지 본다 (#287).
-// 기다리는 시간을 줄이려고 상한만 짧게 덮어쓴다 (서버 1초, 기다림 3초)
+// 기다리는 시간을 줄이려고 상한만 짧게 덮어쓴다 (서버 1초, 기다림 3초).
+// 끝없는 쿼리가 1초 안에 읽을 행 수 상한(#289)에 먼저 걸리므로 여기서는 그 상한을 끈다
 @SpringBootTest(
     properties = [
         "monimo.clickhouse.data-source-properties.clickhouse_setting_max_execution_time=1",
+        "monimo.clickhouse.data-source-properties.clickhouse_setting_max_rows_to_read=0",
         "monimo.clickhouse-wait-timeout=3s",
     ],
 )

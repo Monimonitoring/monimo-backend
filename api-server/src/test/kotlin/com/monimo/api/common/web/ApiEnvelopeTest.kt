@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.monimo.api.common.error.ApiException
 import com.monimo.api.common.error.ErrorCode
+import com.monimo.api.common.error.QueryTooLargeException
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -103,6 +104,15 @@ class ApiEnvelopeTest(mockMvc: MockMvc, objectMapper: ObjectMapper) : BehaviorSp
             }
         }
 
+        When("ClickHouse 가 읽는 양 상한으로 거절하면") {
+            val result = call("/test/envelope/too-large")
+
+            Then("다시 해도 같으니 503 이 아니라 422 QUERY_TOO_LARGE") {
+                result.response.status shouldBe 422
+                body(result)["error"]["code"].asText() shouldBe "QUERY_TOO_LARGE"
+            }
+        }
+
         When("예상 못한 예외가 나면") {
             val result = call("/test/envelope/boom")
 
@@ -160,6 +170,9 @@ class EnvelopeTestController {
 
     @GetMapping("/upstream-down")
     fun upstreamDown(): ApiResponse<Unit> = throw DataAccessResourceFailureException("clickhouse down")
+
+    @GetMapping("/too-large")
+    fun tooLarge(): ApiResponse<Unit> = throw QueryTooLargeException("rows", RuntimeException("TOO_MANY_ROWS"))
 
     @GetMapping("/boom")
     fun boom(): ApiResponse<Unit> = throw IllegalStateException("내부 비밀 정보")
