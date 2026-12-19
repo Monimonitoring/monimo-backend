@@ -1,5 +1,6 @@
 package com.monimo.api.common.config
 
+import com.monimo.api.common.error.QueryTooLargeException
 import com.zaxxer.hikari.HikariDataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
@@ -49,13 +50,19 @@ class DataSourceConfig {
     }
 
     // ClickHouse 시간 초과 둘(서버 상한 TIMEOUT_EXCEEDED, 대기 상한)을 QueryTimeoutException 으로 바꿔 503 으로 응답하게 한다.
-    // 그냥 두면 서버 쪽은 SQLState 22000 이라 DataIntegrityViolationException, 대기 쪽은 분류가 안 돼 둘 다 500 이 된다
+    // 그냥 두면 서버 쪽은 SQLState 22000 이라 DataIntegrityViolationException, 대기 쪽은 분류가 안 돼 둘 다 500 이 된다.
+    // 읽는 양 상한 초과(#289)는 QueryTooLargeException 으로 바꿔 422 로 응답한다
     private fun timeoutAware(fallback: SQLExceptionTranslator) = SQLExceptionTranslator { task, sql, ex ->
         val timedOut = ex.errorCode == CH_TIMEOUT_EXCEEDED || generateSequence<Throwable>(ex) { it.cause }.any { it is SocketTimeoutException }
-        if (timedOut) QueryTimeoutException("$task: ${ex.message}", ex) else fallback.translate(task, sql, ex)
+        when {
+            timedOut -> QueryTimeoutException("$task: ${ex.message}", ex)
+            ex.errorCode in CH_READ_LIMIT -> QueryTooLargeException("$task: ${ex.message}", ex)
+            else -> fallback.translate(task, sql, ex)
+        }
     }
 
     private companion object {
         const val CH_TIMEOUT_EXCEEDED = 159
+        val CH_READ_LIMIT = setOf(158, 307) // TOO_MANY_ROWS · TOO_MANY_BYTES
     }
 }
