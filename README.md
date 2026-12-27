@@ -222,3 +222,7 @@ notifier 용 (bootRun 환경변수):
 ## AI 와 일한 방법 (승조 담당 파트)
 
 수집 · 쇼핑몰 · 배포 파트(`collector/` · `ingester/` · `common/` · `db/` · compose · CI)는 AI(Claude Code)와 함께 만들었다. 규칙은 [`AGENTS.md`](AGENTS.md), 절차 · 역할 분담 · 토큰 기준값은 [`docs/seungjo/harness.md`](docs/seungjo/harness.md), 이슈마다 무엇을 조사하고 어떻게 물었는지는 [`docs/seungjo/<이슈>/`](docs/seungjo/README.md), 결정 근거는 [`docs/design/01-decisions.md`](docs/design/01-decisions.md) 에 있다. AI 가 틀린 것과 어떻게 잡았는지도 `docs/seungjo/harness.md` 에 같이 적었다. 다른 파트의 작업 방식은 각 담당에게.
+
+## 원본 이력 조회
+
+[Iceberg 보관 소비자와 이벤트 시각 기반 조회](archive/README.md)는 별도 실행하는 선택 모듈입니다.

@@ -1,0 +1,6 @@
+confluent-kafka==2.16.2
+pyiceberg[sql-sqlite,pyarrow]==0.12.0
+pyarrow==27.0.0
+opentelemetry-proto==1.46.2
+psycopg[binary]==3.3.11
+clickhouse-connect==1.14.0
