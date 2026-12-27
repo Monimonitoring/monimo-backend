@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monimo-archive
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: monimo-archive
+  template:
+    metadata:
+      labels:
+        app: monimo-archive
+    spec:
+      serviceAccountName: monimo-archive
+      containers:
+        - name: archive
+          image: REPLACE_WITH_ARCHIVE_IMAGE_DIGEST
+          envFrom:
+            - secretRef:
+                name: monimo-archive
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "1", memory: 2Gi}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
