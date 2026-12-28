@@ -1,0 +1,52 @@
+name	rep	status	api_ms	ch_queries	ch_ms	read_rows	read_bytes	mem_bytes	error
+server-map/7d	0	200	308	2	17	101627	3394106	7758008	
+server-map/7d	1	200	35	2	16	101627	3394106	7756760	
+server-map/7d	2	200	59	2	25	101627	3394106	7756920	
+scatter/7d	0	200	2392	2	2173	60707416	1976457557	29635623	
+scatter/7d	1	200	1531	2	1463	60707416	1976457557	26905293	
+scatter/7d	2	200	797	2	730	60707416	1976457557	26787405	
+heatmap/7d	0	422	123	0	0	0	0	0	{"error":{"code":"TIME_RANGE_TOO_WIDE","message":"가로 칸이 2000개를 넘습니다. step 을 키우거나 범위를 줄이세요."}}
+heatmap/7d	1	422	17	0	0	0	0	0	{"error":{"code":"TIME_RANGE_TOO_WIDE","message":"가로 칸이 2000개를 넘습니다. step 을 키우거나 범위를 줄이세요."}}
+heatmap/7d	2	422	10	0	0	0	0	0	{"error":{"code":"TIME_RANGE_TOO_WIDE","message":"가로 칸이 2000개를 넘습니다. step 을 키우거나 범위를 줄이세요."}}
+transactions/7d	0	200	225	1	163	30763308	396242914	15419963	
+transactions/7d	1	200	107	1	82	30763308	401298010	15534944	
+transactions/7d	2	200	82	1	65	30763308	375911253	15589997	
+errors/7d	0	200	2798	1	2626	21348705	2325750839	1094500883	
+errors/7d	1	200	2176	1	2127	21348705	2325750839	1100820603	
+errors/7d	2	200	1502	1	1468	21348705	2325750839	1057027179	
+errors-timeline/7d	0	200	471	1	398	21348705	2069610307	114167572	
+errors-timeline/7d	1	200	479	1	423	21348705	2069610307	115263543	
+errors-timeline/7d	2	200	661	1	611	21348705	2069610307	116494845	
+url-stats/7d	0	200	488	1	458	3031040	526588408	27878003	
+url-stats/7d	1	200	222	1	207	3031040	526588408	27607331	
+url-stats/7d	2	200	276	1	263	3031040	526588408	27557995	
+metrics-series/7d	0	200	906	2	494	12888384	1321529736	54323042	
+metrics-series/7d	1	200	593	2	413	12888384	1321529736	57474682	
+metrics-series/7d	2	200	454	2	324	12888384	1321529736	57892779	
+logs/7d	0	422	59	0	0	0	0	0	{"error":{"code":"QUERY_TOO_LARGE","message":"조회할 데이터가 너무 많습니다. 기간을 줄이거나 조건을 더해 주세요."}}
+logs/7d	1	422	28	0	0	0	0	0	{"error":{"code":"QUERY_TOO_LARGE","message":"조회할 데이터가 너무 많습니다. 기간을 줄이거나 조건을 더해 주세요."}}
+logs/7d	2	422	24	0	0	0	0	0	{"error":{"code":"QUERY_TOO_LARGE","message":"조회할 데이터가 너무 많습니다. 기간을 줄이거나 조건을 더해 주세요."}}
+logs-search/7d	0	422	25	0	0	0	0	0	{"error":{"code":"QUERY_TOO_LARGE","message":"조회할 데이터가 너무 많습니다. 기간을 줄이거나 조건을 더해 주세요."}}
+logs-search/7d	1	422	27	0	0	0	0	0	{"error":{"code":"QUERY_TOO_LARGE","message":"조회할 데이터가 너무 많습니다. 기간을 줄이거나 조건을 더해 주세요."}}
+logs-search/7d	2	422	25	0	0	0	0	0	{"error":{"code":"QUERY_TOO_LARGE","message":"조회할 데이터가 너무 많습니다. 기간을 줄이거나 조건을 더해 주세요."}}
+logs-by-trace/7d	0	200	4239	1	4193	48147006	4597074543	37373393	
+logs-by-trace/7d	1	200	45	1	18	16384	780882	6609992	
+logs-by-trace/7d	2	200	41	1	10	16384	780882	6609304	
+service-health(internal)/7d	0	200	495	1	336	40414	8285146	224485853	
+service-health(internal)/7d	1	200	374	1	244	40414	8285146	225121101	
+service-health(internal)/7d	2	200	364	1	254	40414	8285146	223507789	
+service-health(internal)/5m	0	200	45	1	26	14938	2573458	30290404	
+service-health(internal)/5m	1	200	43	1	30	14938	2573458	30290244	
+service-health(internal)/5m	2	200	52	1	34	14938	2573458	30290404	
+cpu-heap(internal)/5m	0	200	174	1	48	1950000	53968656	39738542	
+cpu-heap(internal)/5m	1	200	125	1	78	1950000	53968656	35406377	
+cpu-heap(internal)/5m	2	200	86	1	48	1950000	53968656	39571994	
+gc-time(internal)/5m	0	200	65	1	20	1950000	47766960	10519086	
+gc-time(internal)/5m	1	200	55	1	18	1950000	47766960	9893469	
+gc-time(internal)/5m	2	200	88	1	29	1950000	47766960	10485398	
+agents-active(internal)/5m	0	200	54	1	29	2760587	21460315	7630678	
+agents-active(internal)/5m	1	200	28	1	14	2760587	21460315	7765476	
+agents-active(internal)/5m	2	200	45	1	27	2760587	21460315	7818241	
+trace-detail	0	200	505	1	433	5879172	207406520	9895150	
+trace-detail	1	200	24	1	10	32768	2782380	6746120	
+trace-detail	2	200	17	1	9	32768	2782380	6746120	

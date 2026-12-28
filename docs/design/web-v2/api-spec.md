@@ -34,7 +34,7 @@
 
 **에러 코드 (일반)**: 400 INVALID_REQUEST · 401 UNAUTHENTICATED · 403 FORBIDDEN · 404 NOT_FOUND · 409 CONFLICT · 422 UNPROCESSABLE · 429 TOO_MANY_REQUESTS · 500 INTERNAL_ERROR · 503 UPSTREAM_UNAVAILABLE
 
-**에러 코드 (도메인)**: 409 CONFIG_VERSION_CONFLICT(설정 동시수정) · 409 APPLICATION_NAME_TAKEN(서비스명 중복) · 409 RULE_CHANNEL_DUPLICATE(규칙-채널 중복) · 404 SIGNAL_EXPIRED(TTL 만료: 트레이스·덤프 93일, 로그 97일) · 422 TIME_RANGE_TOO_WIDE(시간범위 상한 초과) · 503 AGENT_NOT_REACHABLE(파드를 든 Collector 없음) · 503 THREAD_DUMP_TIMEOUT(팬아웃 응답 시간초과)
+**에러 코드 (도메인)**: 409 CONFIG_VERSION_CONFLICT(설정 동시수정) · 409 APPLICATION_NAME_TAKEN(서비스명 중복) · 409 RULE_CHANNEL_DUPLICATE(규칙-채널 중복) · 404 SIGNAL_EXPIRED(TTL 만료: 트레이스·덤프 93일, 로그 97일) · 422 TIME_RANGE_TOO_WIDE(시간범위 상한 초과) · 422 QUERY_TOO_LARGE(ClickHouse 가 읽을 행이 30억을 넘을 쿼리를 읽기 전에 거절, #289) · 503 AGENT_NOT_REACHABLE(파드를 든 Collector 없음) · 503 THREAD_DUMP_TIMEOUT(팬아웃 응답 시간초과)
 
 **페이징**: 쪽 번호 대신 커서. `limit`(기본 50, 최대 500) · `cursor`(직전 응답의 `page.next_cursor`, 마지막 쪽이면 `null`). 예외: 스캐터 차트(`GET /traces/scatter`)의 `limit`은 점 개수 상한이며, 초과 시 서버가 격자로 접어 `mode`가 `raw`→`bucketed`로 바뀜(FN-47, 사용자가 아니라 시스템이 결정).
 
